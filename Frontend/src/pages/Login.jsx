@@ -1,117 +1,149 @@
-import { useState, useContext } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
-import { AuthContext } from '../context/AuthContext';
-import { loginUsuario } from '../services/authService';
+import { useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 
-export default function Login() {
-  const [formData, setFormData] = useState({ email: '', password: '' });
-  const [error, setError] = useState('');
-  const [cargando, setCargando] = useState(false);
-  const { login } = useContext(AuthContext);
+import { iniciarSesion } from "../services/authService";
+import { useAuth } from "../context/AuthContext";
+
+function Login() {
+
   const navigate = useNavigate();
 
+  const { login } = useAuth();
+
+  const [formulario, setFormulario] = useState({
+    correo_usuario: "",
+    contrasena_usuario: "",
+  });
+
+  const [error, setError] = useState("");
+
   const handleChange = (e) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
+
+    setFormulario({
+      ...formulario,
+      [e.target.name]: e.target.value,
+    });
+
   };
 
   const handleSubmit = async (e) => {
+
     e.preventDefault();
-    setError('');
-    setCargando(true);
+
+    setError("");
+
     try {
-      const res = await loginUsuario(formData);
-      login(res.user || { email: formData.email, rol: 'cliente' }, res.access_token || 'mock-token');
-      
-      const rol = res.user?.rol || 'cliente';
-      if (rol === 'admin') navigate('/admin');
-      else if (rol === 'empresa') navigate('/empresa');
-      else navigate('/');
-    } catch (err) {
-      // Fallback demostrativo local en caso de no tener backend encendido
-      const mockUser = { 
-        email: formData.email, 
-        nombre: 'Usuario Demo', 
-        rol: formData.email.includes('admin') ? 'admin' : formData.email.includes('empresa') ? 'empresa' : 'cliente' 
-      };
-      login(mockUser, 'token-demo-123');
-      if (mockUser.rol === 'admin') navigate('/admin');
-      else if (mockUser.rol === 'empresa') navigate('/empresa');
-      else navigate('/');
-    } finally {
-      setCargando(false);
+
+      const respuesta = await iniciarSesion(formulario);
+
+      login(respuesta.access_token);
+
+      navigate("/reserva");
+
+    } catch (error) {
+
+      console.error(error);
+
+      setError(
+        "No fue posible iniciar sesión. Verifica tus datos."
+      );
+
     }
+
   };
 
   return (
-    <div className="row justify-content-center my-5">
-      <div className="col-md-5 col-lg-4">
-        <div className="card shadow-lg border-0 rounded-4">
-          <div className="card-body p-4 p-md-5">
-            <div className="text-center mb-4">
-              <i className="bi bi-person-circle fs-1 text-primary"></i>
-              <h3 className="fw-bold mt-2">Iniciar Sesión</h3>
-              <p className="text-muted small">Ingresa tus credenciales para acceder a TuEvento</p>
+
+    <div className="container py-5">
+
+      <div className="row justify-content-center">
+
+        <div className="col-md-6 col-lg-5">
+
+          <div className="card shadow">
+
+            <div className="card-body p-4">
+
+              <h2 className="text-center mb-4">
+                Iniciar sesión
+              </h2>
+
+              {error && (
+                <div className="alert alert-danger">
+                  {error}
+                </div>
+              )}
+
+              <form onSubmit={handleSubmit}>
+
+                <div className="mb-3">
+
+                  <label className="form-label">
+                    Correo electrónico
+                  </label>
+
+                  <input
+                    type="email"
+                    name="correo_usuario"
+                    className="form-control"
+                    value={formulario.correo_usuario}
+                    onChange={handleChange}
+                    required
+                  />
+
+                </div>
+
+                <div className="mb-3">
+
+                  <label className="form-label">
+                    Contraseña
+                  </label>
+
+                  <input
+                    type="password"
+                    name="contrasena_usuario"
+                    className="form-control"
+                    value={formulario.contrasena_usuario}
+                    onChange={handleChange}
+                    required
+                  />
+
+                </div>
+
+                <button
+                  type="submit"
+                  className="btn w-100"
+                  style={{
+                    backgroundColor: "#6C2BD9",
+                    color: "#FFFFFF",
+                  }}
+                >
+                  Iniciar sesión
+                </button>
+
+              </form>
+
+              <p className="text-center mt-3">
+
+                ¿No tienes una cuenta?{" "}
+
+                <Link to="/registro">
+                  Regístrate
+                </Link>
+
+              </p>
+
             </div>
 
-            {error && <div className="alert alert-danger py-2 small">{error}</div>}
-
-            <form onSubmit={handleSubmit}>
-              <div className="mb-3">
-                <label className="form-label fw-semibold">Correo Electrónico</label>
-                <div className="input-group">
-                  <span className="input-group-text"><i className="bi bi-envelope"></i></span>
-                  <input 
-                    type="email" 
-                    name="email" 
-                    className="form-control" 
-                    placeholder="correo@ejemplo.com"
-                    value={formData.email}
-                    onChange={handleChange}
-                    required 
-                  />
-                </div>
-              </div>
-
-              <div className="mb-3">
-                <label className="form-label fw-semibold">Contraseña</label>
-                <div className="input-group">
-                  <span className="input-group-text"><i className="bi bi-lock"></i></span>
-                  <input 
-                    type="password" 
-                    name="password" 
-                    className="form-control" 
-                    placeholder="••••••••"
-                    value={formData.password}
-                    onChange={handleChange}
-                    required 
-                  />
-                </div>
-              </div>
-
-              <div className="d-flex justify-content-between align-items-center mb-4 small">
-                <div className="form-check">
-                  <input type="checkbox" className="form-check-input" id="rememberMe" />
-                  <label className="form-check-label" htmlFor="rememberMe">Recordarme</label>
-                </div>
-                <Link to="/recuperar" className="text-decoration-none">¿Olvidaste tu contraseña?</Link>
-              </div>
-
-              <button 
-                type="submit" 
-                className="btn btn-primary-custom w-100 py-2 fw-bold rounded-3"
-                disabled={cargando}
-              >
-                {cargando ? 'Ingresando...' : 'Iniciar Sesión'}
-              </button>
-            </form>
-
-            <div className="text-center mt-4 small">
-              <span className="text-muted">¿No tienes cuenta? </span>
-              <Link to="/registro-usuario" className="fw-bold text-decoration-none">Regístrate aquí</Link>
-            </div>
           </div>
+
         </div>
+
       </div>
+
     </div>
+
   );
 }
+
+export default Login;
