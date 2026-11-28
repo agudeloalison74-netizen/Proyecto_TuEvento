@@ -12,6 +12,7 @@ from app.controllers.reserva_controller import (
     obtener_reservas,
     obtener_reserva,
     crear_reserva,
+    crear_reservas_evento,
     obtener_reservas_cliente,
     obtener_solicitudes_empresa,
     actualizar_estado_reserva,
@@ -22,7 +23,8 @@ from app.schemas.reserva_schema import (
     ReservaCreate,
     ReservaDetalleResponse,
     ReservaEstadoUpdate,
-    ReservaResponse
+    ReservaResponse,
+    ReservaEventoCreate
 )
 
 
@@ -136,6 +138,32 @@ def registrar_reserva(
         )
 
     return nueva_reserva
+
+
+@router.post(
+    "/evento",
+    response_model=list[ReservaResponse],
+    status_code=201
+)
+def registrar_reservas_evento(
+    solicitud: ReservaEventoCreate,
+    db: Session = Depends(get_db),
+    usuario_actual: dict = Depends(get_cliente_user)
+):
+    if solicitud.id_usuario != _id_usuario_actual(usuario_actual):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="No puedes crear solicitudes para otra cuenta."
+        )
+
+    reservas, error = crear_reservas_evento(db, solicitud)
+    if error:
+        raise HTTPException(
+            status_code=400,
+            detail=error
+        )
+
+    return reservas
 
 
 @router.patch(

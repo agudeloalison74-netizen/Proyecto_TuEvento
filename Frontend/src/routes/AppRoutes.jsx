@@ -39,6 +39,7 @@ import AdminPage from "../pages/AdminPage";
 import HistorialEventos from "../pages/HistorialEventos";
 import ComentariosCliente from "../pages/ComentariosCliente";
 import SolicitudesEmpresa from "../pages/SolicitudesEmpresa";
+import ActividadCliente from "../pages/ActividadCliente";
 
 function InicioPorRol() {
     let usuario = null;
@@ -59,7 +60,7 @@ function InicioPorRol() {
     return <App />;
 }
 
-function AdminRoute() {
+function AdminRoute({ children }) {
     let usuario = null;
     try {
         usuario = JSON.parse(localStorage.getItem("usuario") || "null");
@@ -84,7 +85,7 @@ function AdminRoute() {
             : <Navigate to="/" replace />;
     }
 
-    return <AdminPage />;
+    return children || <AdminPage />;
 }
 
 function RutaConRol({ rol, children }) {
@@ -192,6 +193,15 @@ function AppRoutes() {
                 />
 
                 <Route
+                    path="/cliente/actividad"
+                    element={
+                        <RutaConRol rol="cliente">
+                            <ActividadCliente />
+                        </RutaConRol>
+                    }
+                />
+
+                <Route
                     path="/empresa/solicitudes"
                     element={
                         <RutaConRol rol="empresa">
@@ -282,7 +292,11 @@ function AppRoutes() {
 
                 <Route
                     path="/empresa-home"
-                    element={<EmpresaHome />}
+                    element={
+                        <RutaConRol rol="empresa">
+                            <EmpresaHome />
+                        </RutaConRol>
+                    }
                 />
 
                 <Route
@@ -294,7 +308,11 @@ function AppRoutes() {
 
                 <Route
                     path="/categorias"
-                    element={<CategoriasPage />}
+                    element={
+                        <AdminRoute>
+                            <CategoriasPage />
+                        </AdminRoute>
+                    }
                 />
 
 
@@ -303,7 +321,11 @@ function AppRoutes() {
 
                 <Route
                     path="/departamentos"
-                    element={<DepartamentosPage />}
+                    element={
+                        <AdminRoute>
+                            <DepartamentosPage />
+                        </AdminRoute>
+                    }
                 />
 
 
@@ -321,7 +343,11 @@ function AppRoutes() {
 
                 <Route
                     path="/empresas"
-                    element={<EmpresasPage />}
+                    element={
+                        <AdminRoute>
+                            <EmpresasPage />
+                        </AdminRoute>
+                    }
                 />
 
             </Routes>

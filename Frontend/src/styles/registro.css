@@ -244,6 +244,23 @@
     text-decoration: underline;
 }
 
+.registro-alert {
+    margin: 14px 0 0;
+    padding: 11px 13px;
+    border: 1px solid #d8a1af;
+    border-radius: 8px;
+    background: #fff5f7;
+    color: #b4233a;
+    font-size: 13px;
+    line-height: 1.45;
+}
+
+.registro-button:disabled {
+    cursor: wait;
+    opacity: 0.72;
+    transform: none;
+}
+
 .registro-empresa {
     border-top: 1px solid #EEEEEE;
 

@@ -21,7 +21,7 @@ class ReservaCreate(ReservaBase):
 
 
 class ReservaEstadoUpdate(BaseModel):
-    estado: Literal["ACEPTADA", "RECHAZADA"]
+    estado: Literal["ACEPTADA", "RECHAZADA", "FINALIZADA"]
 
 
 class ReservaResponse(ReservaBase):
@@ -38,3 +38,12 @@ class ReservaDetalleResponse(ReservaResponse):
     calificacion: int | None = None
     nombre_cliente: str | None = None
     correo_cliente: str | None = None
+
+
+class ReservaEventoCreate(BaseModel):
+    id_usuario: int
+    id_servicios: list[int] = Field(min_length=1)
+    fecha_hora: datetime
+    tipo_evento: str | None = None
+    cantidad_personas: int | None = Field(default=None, ge=1)
+    mensaje: str | None = None

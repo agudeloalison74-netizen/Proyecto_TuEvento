@@ -67,14 +67,12 @@ CREATE TABLE servicio (
     nombre_servicio VARCHAR(150) NOT NULL,
     descripcion_servicio TEXT,
     precio_referencia DECIMAL(12,2),
-    id_empresa VARCHAR(20) NOT NULL REFERENCES empresa(id_empresa) ON DELETE CASCADE ON UPDATE CASCADE,
-    id_disponibilidad INT REFERENCES disponibilidad(id_disponibilidad) ON DELETE SET NULL ON UPDATE CASCADE
+    id_empresa VARCHAR(20) NOT NULL REFERENCES empresa(id_empresa) ON DELETE CASCADE ON UPDATE CASCADE
 );
 
--- FK de Disponibilidad a Servicio (Para cerrar dependencia circular)
-ALTER TABLE disponibilidad 
-    ADD CONSTRAINT fk_disponibilidad_servicio 
-    FOREIGN KEY (id_servicio) REFERENCES servicio(id_servicio) 
+ALTER TABLE disponibilidad
+    ADD CONSTRAINT fk_disponibilidad_servicio
+    FOREIGN KEY (id_servicio) REFERENCES servicio(id_servicio)
     ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- 9. Muestra
@@ -128,4 +126,37 @@ CREATE TABLE IF NOT EXISTS public.recuperacion_contrasena (
     codigo_hash VARCHAR NOT NULL,
     expira_en DOUBLE PRECISION NOT NULL,
     intentos INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS favorito (
+    id_favorito SERIAL PRIMARY KEY,
+    id_usuario INT NOT NULL REFERENCES usuario(id_usuario) ON DELETE CASCADE,
+    id_empresa VARCHAR(20) NOT NULL REFERENCES empresa(id_empresa) ON DELETE CASCADE,
+    UNIQUE (id_usuario, id_empresa)
+);
+
+CREATE TABLE IF NOT EXISTS notificacion (
+    id_notificacion SERIAL PRIMARY KEY,
+    id_usuario INT NOT NULL REFERENCES usuario(id_usuario) ON DELETE CASCADE,
+    titulo VARCHAR(150) NOT NULL,
+    mensaje TEXT NOT NULL,
+    leida BOOLEAN NOT NULL DEFAULT FALSE,
+    creada_en TIMESTAMP NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS mensaje (
+    id_mensaje SERIAL PRIMARY KEY,
+    id_remitente INT NOT NULL REFERENCES usuario(id_usuario) ON DELETE CASCADE,
+    id_destinatario INT NOT NULL REFERENCES usuario(id_usuario) ON DELETE CASCADE,
+    id_empresa VARCHAR(20) REFERENCES empresa(id_empresa) ON DELETE CASCADE ON UPDATE CASCADE,
+    contenido TEXT NOT NULL,
+    creado_en TIMESTAMP NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS suscripcion (
+    id_suscripcion SERIAL PRIMARY KEY,
+    id_empresa VARCHAR(20) NOT NULL UNIQUE REFERENCES empresa(id_empresa) ON DELETE CASCADE,
+    estado VARCHAR(30) NOT NULL DEFAULT 'PENDIENTE',
+    fecha_inicio DATE,
+    fecha_vencimiento DATE
 );

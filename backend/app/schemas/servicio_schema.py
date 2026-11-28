@@ -14,6 +14,12 @@ class ServicioCreate(ServicioBase):
     pass
 
 
+class ServicioUpdate(BaseModel):
+    nombre_servicio: str
+    descripcion_servicio: str
+    precio_referencia: Decimal | None = None
+
+
 class ServicioResponse(ServicioBase):
     id_servicio: int
 

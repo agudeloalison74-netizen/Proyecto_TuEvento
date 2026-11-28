@@ -4,6 +4,7 @@ import logging
 import secrets
 import smtplib
 import time
+from datetime import datetime, timedelta, timezone
 
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
@@ -26,6 +27,7 @@ from app.config.settings import SECRET_KEY
 from app.utils.security import (
     hash_password,
     verify_password,
+    password_needs_rehash,
     create_access_token
 )
 from app.utils.email import enviar_correo
@@ -221,6 +223,7 @@ def restablecer_contrasena(
         "mensaje": "La contraseña se cambió correctamente."
     }
 
+
 def verificar_codigo_recuperacion(
     db: Session,
     correo_usuario: str,
@@ -287,6 +290,7 @@ def verificar_codigo_recuperacion(
     )
 
     return {"mensaje": "Código verificado y contraseña temporal enviada."}
+
 
 def cambiar_contrasena(
     db: Session,
@@ -530,11 +534,30 @@ def autenticar_usuario(
     # -----------------------------------------------------
 
     if not usuario:
-
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Correo o contraseña incorrectos"
         )
+
+    ahora = datetime.now(timezone.utc).replace(tzinfo=None)
+    estado_usuario = (
+        usuario.estado or "ACTIVA"
+    ).strip().upper()
+
+    if estado_usuario in {"BLOQUEADA", "SUSPENDIDA"}:
+        bloqueado_hasta = usuario.bloqueado_hasta
+        if (
+            bloqueado_hasta is not None
+            and bloqueado_hasta > ahora
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_423_LOCKED,
+                detail="La cuenta está bloqueada temporalmente."
+            )
+        usuario.estado = "ACTIVA"
+        usuario.intentos_login = 0
+        usuario.bloqueado_hasta = None
+        db.commit()
 
     # -----------------------------------------------------
     # VALIDAR CONTRASEÑA
@@ -551,11 +574,34 @@ def autenticar_usuario(
         datos.contrasena_usuario,
         usuario.contrasena_usuario
     ):
-
+        usuario.intentos_login = (
+            (usuario.intentos_login or 0) + 1
+        )
+        if usuario.intentos_login >= 5:
+            usuario.estado = "BLOQUEADA"
+            usuario.bloqueado_hasta = (
+                ahora + timedelta(minutes=15)
+            )
+            db.commit()
+            raise HTTPException(
+                status_code=status.HTTP_423_LOCKED,
+                detail="La cuenta está bloqueada temporalmente."
+            )
+        db.commit()
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Correo o contraseña incorrectos"
         )
+
+    usuario.intentos_login = 0
+    usuario.bloqueado_hasta = None
+    usuario.estado = "ACTIVA"
+
+    if password_needs_rehash(usuario.contrasena_usuario):
+        usuario.contrasena_usuario = hash_password(
+            datos.contrasena_usuario
+        )
+        db.commit()
 
     # -----------------------------------------------------
     # CREAR TOKEN JWT
@@ -568,7 +614,11 @@ def autenticar_usuario(
 
             "rol": usuario.rol,
 
-            "correo": usuario.correo_usuario
+            "correo": usuario.correo_usuario,
+
+            "nombre_usuario": usuario.nombre_usuario,
+
+            "apellido_usuario": usuario.apellido_usuario
         }
     )
 
@@ -576,6 +626,93 @@ def autenticar_usuario(
         "access_token": access_token,
         "token_type": "bearer"
     }
+
+
+def restablecer_contrasena_administrador(
+    db: Session,
+    id_usuario: int
+):
+    usuario = (
+        db.query(Usuario)
+        .filter(Usuario.id_usuario == id_usuario)
+        .first()
+    )
+    if not usuario:
+        return None, "Usuario no encontrado"
+
+    contrasena_temporal = (
+        "Tev-" + secrets.token_urlsafe(10)
+    )
+    usuario.contrasena_usuario = hash_password(
+        contrasena_temporal
+    )
+    db.commit()
+
+    try:
+        enviar_correo(
+            usuario.correo_usuario,
+            "Nueva contraseña temporal - TuEvento",
+            (
+                "La administración restableció tu contraseña.\n"
+                f"Tu nueva contraseña temporal es: {contrasena_temporal}\n"
+                "Inicia sesión y cámbiala desde tu perfil."
+            )
+        )
+    except RuntimeError:
+        logger.exception(
+            "No fue posible enviar la contraseña temporal"
+        )
+        return usuario, "Correo no configurado"
+
+    return usuario, None
+
+
+def actualizar_estado_usuario(
+    db: Session,
+    id_usuario: int,
+    estado: str
+):
+    usuario = db.query(Usuario).filter(
+        Usuario.id_usuario == id_usuario
+    ).first()
+    if not usuario:
+        return None, "Usuario no encontrado"
+
+    estado_normalizado = estado.upper()
+    if estado_normalizado not in {
+        "ACTIVA",
+        "BLOQUEADA",
+        "SUSPENDIDA"
+    }:
+        return None, "Estado de usuario no válido"
+
+    if (
+        usuario.rol.lower() in {"admin", "administrador"}
+        and estado_normalizado != "ACTIVA"
+    ):
+        administradores_activos = db.query(Usuario).filter(
+            Usuario.rol.ilike("administrador")
+            | Usuario.rol.ilike("admin"),
+            Usuario.estado == "ACTIVA",
+            Usuario.id_usuario != id_usuario
+        ).count()
+        if administradores_activos == 0:
+            return None, "No puedes bloquear al último administrador"
+
+    usuario.estado = estado_normalizado
+    if estado_normalizado == "ACTIVA":
+        usuario.intentos_login = 0
+        usuario.bloqueado_hasta = None
+    elif estado_normalizado == "BLOQUEADA":
+        usuario.bloqueado_hasta = (
+            datetime.now(timezone.utc).replace(tzinfo=None)
+            + timedelta(minutes=15)
+        )
+
+    usuario.version_sesion += 1
+    db.commit()
+    db.refresh(usuario)
+    return usuario, None
 
 
 def eliminar_usuario(

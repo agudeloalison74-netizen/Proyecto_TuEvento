@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app.config.database import get_db
+from app.utils.security import get_admin_user
 
 from app.controllers.departamento_controller import (
     obtener_departamentos,
@@ -64,7 +65,8 @@ def buscar_departamento(
 )
 def registrar_departamento(
     departamento: DepartamentoCreate,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    _usuario_actual: dict = Depends(get_admin_user)
 ):
 
     return crear_departamento(
@@ -79,7 +81,8 @@ def registrar_departamento(
 )
 def eliminar_departamento_route(
     id_departamento: int,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    _usuario_actual: dict = Depends(get_admin_user)
 ):
     departamento = eliminar_departamento(
         db,

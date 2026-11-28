@@ -240,3 +240,55 @@ def test_actualizar_mi_perfil_rechaza_nombre_vacio(client):
     )
 
     assert respuesta.status_code == 422
+
+
+def test_administrador_requiere_correo_configurado_para_restablecer(client, monkeypatch):
+    usuario = datos_usuario()
+    registro = client.post(
+        "/api/v1/usuarios/auth/registro",
+        json=usuario
+    )
+    assert registro.status_code == 201
+
+    monkeypatch.setattr(
+        "app.controllers.usuario_controller.enviar_correo",
+        lambda *_args: (_ for _ in ()).throw(
+            RuntimeError("Configuración SMTP faltante")
+        )
+    )
+
+    respuesta = client.post(
+        f"/api/v1/usuarios/{registro.json()['id_usuario']}/restablecer-contrasena",
+        headers=admin_headers(client)
+    )
+    assert respuesta.status_code == 503
+
+
+def test_administrador_bloquea_usuario_y_consulta_auditoria(client):
+    usuario = datos_usuario()
+    usuario["correo_usuario"] = "usuario-estado@test.com"
+    registro = client.post(
+        "/api/v1/usuarios/auth/registro",
+        json=usuario
+    )
+    assert registro.status_code == 201
+    id_usuario = registro.json()["id_usuario"]
+    headers = admin_headers(client)
+
+    bloqueo = client.patch(
+        f"/api/v1/usuarios/{id_usuario}/estado",
+        headers=headers,
+        json={"estado": "BLOQUEADA"}
+    )
+    assert bloqueo.status_code == 200
+    assert bloqueo.json()["estado"] == "BLOQUEADA"
+
+    auditoria = client.get(
+        "/api/v1/auditoria/",
+        headers=headers
+    )
+    assert auditoria.status_code == 200
+    assert any(
+        item["accion"] == "CAMBIAR_ESTADO_USUARIO"
+        for item in auditoria.json()
+    )

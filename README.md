@@ -227,7 +227,7 @@ npm run dev
 
 Vite mostrará una dirección similar a:
 
-http://localhost:5173
+http://127.0.0.1:3001
 
 # ⚙️ Instalación del Backend
 
@@ -268,6 +268,9 @@ npm install
 *Ejecutar el proyecto:*
 
 npm run dev
+
+El frontend está configurado para usar siempre el puerto `3001`. Si ese puerto
+está ocupado, Vite mostrará un error en lugar de cambiar silenciosamente a otro.
 
 # 🗄️ Base de datos
 
@@ -445,3 +448,65 @@ Proyecto: TuEvento
 Programa: Análisis y Desarrollo de Software
 Metodología: Scrum
 Tecnologías: React, Bootstrap, FastAPI, PostgreSQL
+
+## Calidad y verificacion (Etapa 4)
+
+La carpeta `backend/tests` contiene pruebas automatizadas que usan una base
+SQLite temporal. No apuntes estas pruebas a una base PostgreSQL con datos reales.
+
+En PowerShell, desde la raiz del proyecto:
+
+```powershell
+$env:DATABASE_URL = "sqlite://"
+$env:SECRET_KEY = "clave-solo-para-pruebas"
+Set-Location backend
+..\.venv\Scripts\python.exe -m pytest --cov=app --cov-report=term-missing
+..\.venv\Scripts\python.exe -m flake8 app tests --count --statistics
+```
+
+El chequeo global de flake8 reporta hallazgos preexistentes en otros archivos;
+la Etapa 4 verifica por separado los archivos Python que modifica.
+
+Para validar el frontend:
+
+```powershell
+Set-Location Frontend
+npm.cmd run build
+npm.cmd run dev
+```
+
+`locustfile.py` solo consulta el healthcheck y catalogos publicos; no crea ni
+modifica datos y no requiere credenciales. Ejecuta una carga controlada contra
+un entorno local de pruebas (nunca produccion) desde la raiz:
+
+```powershell
+.\.venv\Scripts\python.exe -m locust -f locustfile.py --host http://127.0.0.1:8000 --headless -u 50 -r 5 --run-time 5m
+```
+
+Para la prueba de estres separada, repite con `-u 100` y una tasa de inicio
+moderada, observando recursos del backend y PostgreSQL. No ejecutes ambas cargas
+simultaneamente.
+
+### Mediciones manuales pendientes
+
+La carga de Locust, Lighthouse, las pruebas visuales completas y la restauracion
+de respaldo deben medirse en el entorno local del equipo:
+
+- Locust: registra usuarios concurrentes, tasa de llegada, duracion, solicitudes
+  por segundo, latencias p50/p95/p99 y porcentaje de errores. El objetivo
+  documentado para el catalogo es p95 menor a 1.5 s con 50 usuarios; registra
+  por separado la prueba de estres de 100 usuarios.
+- Lighthouse: ejecuta auditoria de rendimiento y accesibilidad con el frontend
+  y API locales, anotando puntuacion y condiciones de prueba.
+- Interfaz: verifica login, registro, consulta de catalogo, actividad y paneles
+  disponibles en 360x800 y 1920x1080; comprueba que no haya desbordamiento
+  horizontal ni errores de consola/API.
+- Respaldo: realiza backup y restauracion en una base de pruebas aislada, mide
+  el RTO y confirma integridad. El objetivo es restaurar en 15 minutos.
+
+No se han ejecutado aqui Locust, Lighthouse ni pruebas de respaldo/restauracion
+contra PostgreSQL. La documentacion de scripts y precauciones esta en
+[`database/README.md`](./database/README.md).
+
+La seccion anterior "Estado actual del proyecto" describe el MVP inicial y no
+debe interpretarse como una medicion de calidad o estado de despliegue actual.

@@ -1,4 +1,4 @@
-from sqlalchemy import Column, String, Text, Integer, ForeignKey
+from sqlalchemy import Column, String, Text, Integer, ForeignKey, DateTime
 
 from app.config.database import Base
 
@@ -42,4 +42,15 @@ class Empresa(Base):
         Integer,
         ForeignKey("usuario.id_usuario"),
         nullable=False
+    )
+
+    estado = Column(
+        String(30),
+        nullable=False,
+        default="ACTIVA"
+    )
+
+    suspendida_hasta = Column(
+        DateTime,
+        nullable=True
     )

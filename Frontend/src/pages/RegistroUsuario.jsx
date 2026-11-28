@@ -5,7 +5,10 @@ import "../styles/registro.css";
 
 import logo from "../assets/img/logo.png";
 
-import { registrarUsuario } from "../services/usuarioService";
+import {
+    iniciarSesion,
+    registrarUsuario
+} from "../services/usuarioService";
 
 
 function RegistroUsuario() {
@@ -18,16 +21,20 @@ function RegistroUsuario() {
     const [telefono, setTelefono] = useState("");
     const [contrasena, setContrasena] = useState("");
     const [confirmarContrasena, setConfirmarContrasena] = useState("");
+    const [errorRegistro, setErrorRegistro] = useState("");
+    const [guardando, setGuardando] = useState(false);
 
 
 const handleSubmit = async (e) => {
     e.preventDefault();
+    setErrorRegistro("");
 
     if (contrasena !== confirmarContrasena) {
-        alert("Las contraseñas no coinciden.");
+        setErrorRegistro("Las contraseñas no coinciden.");
         return;
     }
 
+    setGuardando(true);
     try {
         const datosUsuario = {
             nombre_usuario: nombre,
@@ -40,18 +47,46 @@ const handleSubmit = async (e) => {
 
         await registrarUsuario(datosUsuario);
 
-        alert("Cuenta creada correctamente. Ahora puedes iniciar sesión.");
- 
-        navigate("/login");
+        const respuesta = await iniciarSesion({
+            correo_usuario: correo,
+            contrasena_usuario: contrasena
+        });
+
+        const payload = JSON.parse(
+            atob(respuesta.access_token.split(".")[1])
+        );
+        const datosUsuarioSesion = {
+            id_usuario: Number(payload.sub),
+            rol: payload.rol,
+            correo_usuario: payload.correo,
+            nombre_usuario: payload.nombre_usuario,
+            apellido_usuario: payload.apellido_usuario
+        };
+
+        localStorage.setItem(
+            "usuario",
+            JSON.stringify(datosUsuarioSesion)
+        );
+        localStorage.setItem("token", respuesta.access_token);
+        localStorage.setItem("usuarioAutenticado", "true");
+        localStorage.setItem("tipoUsuario", payload.rol);
+
+        const servicioPendiente =
+            localStorage.getItem("servicioPendiente");
+        if (servicioPendiente) {
+            navigate("/reserva");
+        } else {
+            navigate("/");
+        }
 
       } catch (error) {
             console.error("Error al registrar usuario:", error);
-
-            if (error.response?.data?.detail) {
-                alert(error.response.data.detail);
-            } else {
-                alert("No se pudo crear la cuenta. Verifica los datos e intenta nuevamente.");
-            }
+            setErrorRegistro(
+                error.response?.data?.detail ||
+                "No se pudo crear la cuenta. Verifica los datos e intenta nuevamente."
+            );
+      } finally {
+            setGuardando(false);
       }
     };
 
@@ -267,9 +302,16 @@ const handleSubmit = async (e) => {
                             <button
                                 type="submit"
                                 className="registro-button"
+                                disabled={guardando}
                             >
-                                Crear mi cuenta
+                                {guardando ? "Creando cuenta..." : "Crear mi cuenta"}
                             </button>
+
+                            {errorRegistro && (
+                                <p className="registro-alert" role="alert">
+                                    {errorRegistro}
+                                </p>
+                            )}
 
 
                         </form>

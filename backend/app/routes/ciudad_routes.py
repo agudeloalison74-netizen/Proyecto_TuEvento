@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app.config.database import get_db
+from app.utils.security import get_admin_user
 
 from app.controllers.ciudad_controller import (
     obtener_ciudades,
@@ -64,7 +65,8 @@ def buscar_ciudad(
 )
 def registrar_ciudad(
     ciudad: CiudadCreate,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    _usuario_actual: dict = Depends(get_admin_user)
 ):
 
     nueva_ciudad = crear_ciudad(
@@ -88,7 +90,8 @@ def registrar_ciudad(
 )
 def eliminar_ciudad_route(
     id_ciudad: int,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    _usuario_actual: dict = Depends(get_admin_user)
 ):
     ciudad = eliminar_ciudad(
         db,

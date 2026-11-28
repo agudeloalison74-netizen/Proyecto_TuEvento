@@ -6,6 +6,7 @@ from app.models.departamento import Departamento
 from app.models.empresa import Empresa
 from app.models.reserva import Reserva
 from app.models.servicio import Servicio
+from app.models.disponibilidad import Disponibilidad
 
 
 def crear_usuario_y_headers(client, correo, rol):
@@ -170,6 +171,187 @@ def test_cliente_y_empresa_consultan_y_responden_solicitudes(client, db):
     assert repetida.status_code == 409
 
 
+def test_empresa_finaliza_solicitud_y_genera_notificacion(client, db):
+    id_cliente, headers_cliente = crear_usuario_y_headers(
+        client,
+        "cliente-finalizar@test.com",
+        "cliente"
+    )
+    id_empresa_usuario, headers_empresa = crear_usuario_y_headers(
+        client,
+        "empresa-finalizar@test.com",
+        "empresa"
+    )
+    crear_empresa_con_servicio(db, id_empresa_usuario)
+    reserva = crear_reserva(
+        db,
+        id_cliente,
+        estado="PENDIENTE"
+    )
+
+    aceptada = client.patch(
+        f"/api/v1/reservas/{reserva.id_reserva}/estado",
+        headers=headers_empresa,
+        json={"estado": "ACEPTADA"}
+    )
+    assert aceptada.status_code == 200
+
+    finalizada = client.patch(
+        f"/api/v1/reservas/{reserva.id_reserva}/estado",
+        headers=headers_empresa,
+        json={"estado": "FINALIZADA"}
+    )
+    assert finalizada.status_code == 200
+    assert finalizada.json()["estado"] == "FINALIZADA"
+
+    notificaciones = client.get(
+        "/api/v1/notificaciones/",
+        headers=headers_cliente
+    )
+    assert notificaciones.status_code == 200
+    assert any(
+        "finalizada" in item["mensaje"].lower()
+        for item in notificaciones.json()
+    )
+
+
+def test_servicio_agotado_impide_reserva_sin_bloquear_reuso(client, db):
+    id_cliente, headers_cliente = crear_usuario_y_headers(
+        client,
+        "cliente-disponibilidad@test.com",
+        "cliente"
+    )
+    id_empresa_usuario, _headers_empresa = crear_usuario_y_headers(
+        client,
+        "empresa-disponibilidad@test.com",
+        "empresa"
+    )
+    crear_empresa_con_servicio(db, id_empresa_usuario)
+
+    fecha_reserva = datetime.now() + timedelta(days=5)
+    db.add(Disponibilidad(
+        fecha_hora=fecha_reserva,
+        estado="DISPONIBLE",
+        id_servicio=1
+    ))
+    db.commit()
+
+    payload = {
+        "id_usuario": id_cliente,
+        "id_servicio": 1,
+        "fecha_hora": fecha_reserva.isoformat(),
+        "estado": "PENDIENTE",
+        "precio_total": "250000",
+        "tipo_evento": "Boda",
+        "cantidad_personas": 100,
+        "mensaje": "Servicio para el evento."
+    }
+
+    primera = client.post(
+        "/api/v1/reservas/",
+        headers=headers_cliente,
+        json=payload
+    )
+    assert primera.status_code == 201
+
+    segunda = client.post(
+        "/api/v1/reservas/",
+        headers=headers_cliente,
+        json=payload
+    )
+    assert segunda.status_code == 201
+
+    disponibilidad = db.query(Disponibilidad).filter(
+        Disponibilidad.id_servicio == 1
+    ).first()
+    disponibilidad.estado = "Agotado"
+    db.commit()
+
+    bloqueada = client.post(
+        "/api/v1/reservas/",
+        headers=headers_cliente,
+        json=payload
+    )
+    assert bloqueada.status_code == 400
+    assert "no está disponible" in bloqueada.json()["detail"]
+
+
+def test_crear_evento_con_varias_reservas_es_atomico(client, db):
+    id_cliente, headers_cliente = crear_usuario_y_headers(
+        client,
+        "cliente-evento-batch@test.com",
+        "cliente"
+    )
+    id_empresa_usuario, _headers_empresa = crear_usuario_y_headers(
+        client,
+        "empresa-evento-batch@test.com",
+        "empresa"
+    )
+    crear_empresa_con_servicio(db, id_empresa_usuario)
+
+    db.add(Servicio(
+        id_servicio=2,
+        nombre_servicio="Sonido",
+        descripcion_servicio="Sonido profesional",
+        precio_referencia=Decimal("180000"),
+        id_empresa="900123456"
+    ))
+    db.commit()
+    fecha_evento = datetime.now() + timedelta(days=7)
+    db.add_all([
+        Disponibilidad(
+            fecha_hora=fecha_evento,
+            estado="DISPONIBLE",
+            id_servicio=1
+        ),
+        Disponibilidad(
+            fecha_hora=fecha_evento,
+            estado="DISPONIBLE",
+            id_servicio=2
+        )
+    ])
+    db.commit()
+
+    payload = {
+        "id_usuario": id_cliente,
+        "id_servicios": [1, 2],
+        "fecha_hora": fecha_evento.isoformat(),
+        "tipo_evento": "Conferencia",
+        "cantidad_personas": 80,
+        "mensaje": "Servicios para el evento."
+    }
+
+    creada = client.post(
+        "/api/v1/reservas/evento",
+        headers=headers_cliente,
+        json=payload
+    )
+    assert creada.status_code == 201
+    assert len(creada.json()) == 2
+    assert {item["id_servicio"] for item in creada.json()} == {1, 2}
+
+    db.add(Disponibilidad(
+        fecha_hora=datetime.now() + timedelta(days=10),
+        estado="Agotado",
+        id_servicio=2
+    ))
+    db.commit()
+
+    reservas_antes = db.query(Reserva).count()
+    rechazada = client.post(
+        "/api/v1/reservas/evento",
+        headers=headers_cliente,
+        json={
+            **payload,
+            "fecha_hora": (
+                datetime.now() + timedelta(days=14)
+            ).isoformat()
+        }
+    )
+    assert rechazada.status_code == 400
+    assert db.query(Reserva).count() == reservas_antes
+
+
 def test_cliente_puede_puntuar_servicio_realizado_y_empresa_responder(client, db):
     id_cliente, headers_cliente = crear_usuario_y_headers(
         client,
@@ -205,7 +387,7 @@ def test_cliente_puede_puntuar_servicio_realizado_y_empresa_responder(client, db
     reserva = crear_reserva(
         db,
         id_cliente,
-        estado="ACEPTADA",
+        estado="FINALIZADA",
         fecha=datetime.now() - timedelta(days=1)
     )
 
@@ -325,10 +507,17 @@ def test_crear_reserva_guarda_datos_y_no_permite_suplantar_cliente(client, db):
         "empresa"
     )
     crear_empresa_con_servicio(db, id_empresa_usuario)
+    fecha_reserva = datetime.now() + timedelta(days=3)
+    db.add(Disponibilidad(
+        fecha_hora=fecha_reserva,
+        estado="DISPONIBLE",
+        id_servicio=1
+    ))
+    db.commit()
     payload = {
         "id_usuario": id_cliente,
         "id_servicio": 1,
-        "fecha_hora": (datetime.now() + timedelta(days=3)).isoformat(),
+        "fecha_hora": fecha_reserva.isoformat(),
         "estado": "PENDIENTE",
         "precio_total": 250000,
         "tipo_evento": "Matrimonio",

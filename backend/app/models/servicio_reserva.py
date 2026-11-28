@@ -17,8 +17,8 @@ class ServicioReserva(Base):
     id_evento = Column(
         Integer,
         ForeignKey("evento.id_evento"),
-        primary_key=True,
-        nullable=False
+        primary_key=False,
+        nullable=True
     )
 
     id_servicio = Column(

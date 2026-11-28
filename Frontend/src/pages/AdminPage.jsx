@@ -10,6 +10,12 @@ function AdminPage() {
     const [seccion, setSeccion] = useState("usuarios");
     const [usuarios, setUsuarios] = useState([]);
     const [empresas, setEmpresas] = useState([]);
+    const [reservas, setReservas] = useState([]);
+    const [categorias, setCategorias] = useState([]);
+    const [estadisticas, setEstadisticas] = useState(null);
+    const [suscripciones, setSuscripciones] = useState([]);
+    const [muestrasModeracion, setMuestrasModeracion] = useState([]);
+    const [resenasModeracion, setResenasModeracion] = useState([]);
     const [cargando, setCargando] = useState(true);
     const [error, setError] = useState("");
     const [usuarioEditando, setUsuarioEditando] = useState(null);
@@ -31,13 +37,34 @@ function AdminPage() {
         setError("");
 
         try {
-            const [respuestaUsuarios, respuestaEmpresas] = await Promise.all([
+            const [
+                respuestaUsuarios,
+                respuestaEmpresas,
+                respuestaReservas,
+                respuestaCategorias,
+                respuestaEstadisticas,
+                respuestaSuscripciones,
+                respuestaMuestras,
+                respuestaResenas
+            ] = await Promise.all([
                 api.get("/usuarios/"),
-                api.get("/empresas/")
+                api.get("/empresas/"),
+                api.get("/reservas/"),
+                api.get("/categorias/"),
+                api.get("/admin/estadisticas"),
+                api.get("/admin/suscripciones/"),
+                api.get("/admin/moderacion/muestras"),
+                api.get("/admin/moderacion/resenas")
             ]);
 
             setUsuarios(respuestaUsuarios.data);
             setEmpresas(respuestaEmpresas.data);
+            setReservas(respuestaReservas.data);
+            setCategorias(respuestaCategorias.data);
+            setEstadisticas(respuestaEstadisticas.data);
+            setSuscripciones(respuestaSuscripciones.data);
+            setMuestrasModeracion(respuestaMuestras.data);
+            setResenasModeracion(respuestaResenas.data);
         } catch (errorCarga) {
             setError(
                 errorCarga.response?.data?.detail ||
@@ -107,6 +134,71 @@ function AdminPage() {
         });
         setErrorEdicion("");
         setError("");
+    };
+
+    const cambiarEstadoUsuario = async (usuario, estado) => {
+        try {
+            const respuesta = await api.patch(
+                `/usuarios/${usuario.id_usuario}/estado`,
+                { estado }
+            );
+            setUsuarios((actuales) =>
+                actuales.map((item) =>
+                    item.id_usuario === respuesta.data.id_usuario
+                        ? respuesta.data
+                        : item
+                )
+            );
+            setError("");
+        } catch (errorEstado) {
+            setError(
+                errorEstado.response?.data?.detail ||
+                "No se pudo cambiar el estado del usuario."
+            );
+        }
+    };
+
+    const cambiarEstadoEmpresa = async (empresa, estado) => {
+        try {
+            const respuesta = await api.patch(
+                `/empresas/${encodeURIComponent(empresa.id_empresa)}/estado`,
+                { estado }
+            );
+            setEmpresas((actuales) =>
+                actuales.map((item) =>
+                    item.id_empresa === respuesta.data.id_empresa
+                        ? respuesta.data
+                        : item
+                )
+            );
+            setError("");
+        } catch (errorEstado) {
+            setError(
+                errorEstado.response?.data?.detail ||
+                "No se pudo cambiar el estado de la empresa."
+            );
+        }
+    };
+
+    const handleRestablecerUsuario = async (usuario) => {
+        if (!window.confirm(
+            `¿Restablecer la contraseña de ${usuario.nombre_usuario} ${usuario.apellido_usuario}?`
+        )) {
+            return;
+        }
+
+        try {
+            const respuesta = await api.post(
+                `/usuarios/${usuario.id_usuario}/restablecer-contrasena`
+            );
+            setError("");
+            window.alert(respuesta.data.mensaje);
+        } catch (errorReset) {
+            setError(
+                errorReset.response?.data?.detail ||
+                "No se pudo restablecer la contraseña."
+            );
+        }
     };
 
     const handleGuardarUsuario = async (event) => {
@@ -181,6 +273,22 @@ function AdminPage() {
                             <span>Empresas registradas</span>
                         </div>
                     </article>
+                    <article className="admin-summary-card">
+                        <span className="admin-summary-icon"><i className="bi bi-calendar-event"></i></span>
+                        <div>
+                            <strong>{reservas.length}</strong>
+                            <span>Solicitudes registradas</span>
+                        </div>
+                    </article>
+                    {estadisticas && (
+                        <article className="admin-summary-card">
+                            <span className="admin-summary-icon"><i className="bi bi-credit-card"></i></span>
+                            <div>
+                                <strong>{estadisticas.suscripciones_activas}</strong>
+                                <span>Suscripciones activas</span>
+                            </div>
+                        </article>
+                    )}
                 </section>
 
                 <section className="admin-management">
@@ -221,6 +329,46 @@ function AdminPage() {
                             <i className="bi bi-buildings" aria-hidden="true"></i>
                             Gestión empresas
                         </button>
+                        <button
+                            type="button"
+                            role="tab"
+                            aria-selected={seccion === "eventos"}
+                            className={seccion === "eventos" ? "active" : ""}
+                            onClick={() => setSeccion("eventos")}
+                        >
+                            <i className="bi bi-calendar-event" aria-hidden="true"></i>
+                            Supervisión eventos
+                        </button>
+                        <button
+                            type="button"
+                            role="tab"
+                            aria-selected={seccion === "categorias"}
+                            className={seccion === "categorias" ? "active" : ""}
+                            onClick={() => setSeccion("categorias")}
+                        >
+                            <i className="bi bi-tags" aria-hidden="true"></i>
+                            Categorías
+                        </button>
+                        <button
+                            type="button"
+                            role="tab"
+                            aria-selected={seccion === "suscripciones"}
+                            className={seccion === "suscripciones" ? "active" : ""}
+                            onClick={() => setSeccion("suscripciones")}
+                        >
+                            <i className="bi bi-credit-card" aria-hidden="true"></i>
+                            Suscripciones
+                        </button>
+                        <button
+                            type="button"
+                            role="tab"
+                            aria-selected={seccion === "moderacion"}
+                            className={seccion === "moderacion" ? "active" : ""}
+                            onClick={() => setSeccion("moderacion")}
+                        >
+                            <i className="bi bi-shield-check" aria-hidden="true"></i>
+                            Moderación
+                        </button>
                     </div>
 
                     {error && <p className="admin-message error" role="alert">{error}</p>}
@@ -235,6 +383,7 @@ function AdminPage() {
                                             <th>Nombre</th>
                                             <th>Correo</th>
                                             <th>Rol</th>
+                                            <th>Estado</th>
                                             <th>Acciones</th>
                                         </tr>
                                     </thead>
@@ -246,6 +395,7 @@ function AdminPage() {
                                                 </td>
                                                 <td>{usuario.correo_usuario}</td>
                                                 <td><span className="admin-role">{usuario.rol}</span></td>
+                                                <td>{usuario.estado || "ACTIVA"}</td>
                                                 <td className="admin-actions">
                                                     <button
                                                         type="button"
@@ -255,6 +405,30 @@ function AdminPage() {
                                                         onClick={() => handleEditarUsuario(usuario)}
                                                     >
                                                         <i className="bi bi-pencil-square" aria-hidden="true"></i>
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        className="admin-icon-button"
+                                                        aria-label={`Restablecer contraseña de ${usuario.nombre_usuario}`}
+                                                        title="Restablecer contraseña"
+                                                        onClick={() => handleRestablecerUsuario(usuario)}
+                                                    >
+                                                        <i className="bi bi-key" aria-hidden="true"></i>
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        className="admin-icon-button"
+                                                        title={(usuario.estado || "ACTIVA") === "ACTIVA"
+                                                            ? "Bloquear usuario"
+                                                            : "Reactivar usuario"}
+                                                        onClick={() => cambiarEstadoUsuario(
+                                                            usuario,
+                                                            (usuario.estado || "ACTIVA") === "ACTIVA"
+                                                                ? "BLOQUEADA"
+                                                                : "ACTIVA"
+                                                        )}
+                                                    >
+                                                        <i className="bi bi-shield-lock" aria-hidden="true"></i>
                                                     </button>
                                                     <button
                                                         type="button"
@@ -274,13 +448,14 @@ function AdminPage() {
                                         )}
                                     </tbody>
                                 </table>
-                            ) : (
+                            ) : seccion === "empresas" ? (
                                 <table className="admin-table">
                                     <thead>
                                         <tr>
                                             <th>Empresa</th>
                                             <th>NIT</th>
                                             <th>Contacto</th>
+                                            <th>Estado</th>
                                             <th>Acciones</th>
                                         </tr>
                                     </thead>
@@ -290,7 +465,23 @@ function AdminPage() {
                                                 <td>{empresa.nombre_empresa}</td>
                                                 <td>{empresa.id_empresa}</td>
                                                 <td>{empresa.contacto_empresa || "Sin contacto"}</td>
+                                                <td>{empresa.estado || "ACTIVA"}</td>
                                                 <td className="admin-actions">
+                                                    <button
+                                                        type="button"
+                                                        className="admin-icon-button"
+                                                        title={(empresa.estado || "ACTIVA") === "ACTIVA"
+                                                            ? "Suspender empresa"
+                                                            : "Reactivar empresa"}
+                                                        onClick={() => cambiarEstadoEmpresa(
+                                                            empresa,
+                                                            (empresa.estado || "ACTIVA") === "ACTIVA"
+                                                                ? "SUSPENDIDA"
+                                                                : "ACTIVA"
+                                                        )}
+                                                    >
+                                                        <i className="bi bi-pause-circle" aria-hidden="true"></i>
+                                                    </button>
                                                     <button
                                                         type="button"
                                                         className="admin-icon-button delete"
@@ -305,6 +496,103 @@ function AdminPage() {
                                         ))}
                                         {empresas.length === 0 && (
                                             <tr><td colSpan="4" className="admin-empty">No hay empresas registradas.</td></tr>
+                                        )}
+                                    </tbody>
+                                </table>
+                            ) : seccion === "eventos" ? (
+                                <table className="admin-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Solicitud</th>
+                                            <th>Servicio</th>
+                                            <th>Fecha</th>
+                                            <th>Estado</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {reservas.map((reserva) => (
+                                            <tr key={reserva.id_reserva}>
+                                                <td>#{reserva.id_reserva}</td>
+                                                <td>{reserva.id_servicio}</td>
+                                                <td>{new Date(reserva.fecha_hora).toLocaleString("es-CO")}</td>
+                                                <td><span className="admin-role">{reserva.estado}</span></td>
+                                            </tr>
+                                        ))}
+                                        {reservas.length === 0 && (
+                                            <tr><td colSpan="4" className="admin-empty">No hay solicitudes registradas.</td></tr>
+                                        )}
+                                    </tbody>
+                                </table>
+                            ) : seccion === "categorias" ? (
+                                <table className="admin-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Categoría</th>
+                                            <th>Descripción</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {categorias.map((categoria) => (
+                                            <tr key={categoria.id_categoria}>
+                                                <td>{categoria.nombre_categoria}</td>
+                                                <td>{categoria.descripcion_categoria || "Sin descripción"}</td>
+                                            </tr>
+                                        ))}
+                                        {categorias.length === 0 && (
+                                            <tr><td colSpan="2" className="admin-empty">No hay categorías registradas.</td></tr>
+                                        )}
+                                    </tbody>
+                                </table>
+                            ) : seccion === "suscripciones" ? (
+                                <table className="admin-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Empresa</th>
+                                            <th>Estado</th>
+                                            <th>Vencimiento</th>
+                                            <th>Precio mensual</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {suscripciones.map((suscripcion) => (
+                                            <tr key={suscripcion.id_suscripcion}>
+                                                <td>{suscripcion.id_empresa}</td>
+                                                <td><span className="admin-role">{suscripcion.estado}</span></td>
+                                                <td>{suscripcion.fecha_vencimiento || "Sin definir"}</td>
+                                                <td>${Number(suscripcion.precio_mensual || 0).toLocaleString("es-CO")}</td>
+                                            </tr>
+                                        ))}
+                                        {suscripciones.length === 0 && (
+                                            <tr><td colSpan="4" className="admin-empty">No hay suscripciones registradas.</td></tr>
+                                        )}
+                                    </tbody>
+                                </table>
+                            ) : (
+                                <table className="admin-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Contenido</th>
+                                            <th>Estado</th>
+                                            <th>Tipo</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {muestrasModeracion.map((muestra) => (
+                                            <tr key={`muestra-${muestra.id_muestra}`}>
+                                                <td>{muestra.descripcion_muestra || muestra.url || `Muestra #${muestra.id_muestra}`}</td>
+                                                <td>{muestra.estado_moderacion || "PENDIENTE"}</td>
+                                                <td>Muestra</td>
+                                            </tr>
+                                        ))}
+                                        {resenasModeracion.map((resena) => (
+                                            <tr key={`resena-${resena.id_resena}`}>
+                                                <td>{resena.descripcion_resena || `Reseña #${resena.id_resena}`}</td>
+                                                <td>{resena.estado_moderacion || "PENDIENTE"}</td>
+                                                <td>Reseña</td>
+                                            </tr>
+                                        ))}
+                                        {muestrasModeracion.length === 0 && resenasModeracion.length === 0 && (
+                                            <tr><td colSpan="3" className="admin-empty">No hay contenido pendiente de moderación.</td></tr>
                                         )}
                                     </tbody>
                                 </table>

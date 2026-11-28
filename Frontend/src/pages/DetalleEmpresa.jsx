@@ -1,6 +1,8 @@
 
+import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 
+import api from "../services/api";
 import "../styles/empresas.css";
 
 function DetalleEmpresa() {
@@ -9,6 +11,63 @@ function DetalleEmpresa() {
     const navigate = useNavigate();
 
     const empresa = location.state?.empresa;
+    const idEmpresa = empresa?.id_empresa || empresa?.id;
+    const [eventos, setEventos] = useState([]);
+    const [muestras, setMuestras] = useState([]);
+    const [categorias, setCategorias] = useState([]);
+    const [errorPortafolio, setErrorPortafolio] = useState("");
+
+    useEffect(() => {
+        if (!idEmpresa) {
+            return;
+        }
+
+        let activa = true;
+        const cargarPortafolio = async () => {
+            try {
+                const [
+                    respuestaEventos,
+                    respuestaMuestras,
+                    respuestaCategorias
+                ] = await Promise.all([
+                    api.get("/eventos/"),
+                    api.get("/muestras/"),
+                    api.get("/categorias/")
+                ]);
+                if (!activa) {
+                    return;
+                }
+
+                const servicios = empresa.servicios || [];
+                const idsServicios = new Set(
+                    servicios.map((servicio) => servicio.id_servicio)
+                );
+                setEventos(
+                    respuestaEventos.data.filter(
+                        (evento) => evento.id_empresa === idEmpresa
+                    )
+                );
+                setMuestras(
+                    respuestaMuestras.data.filter(
+                        (muestra) => idsServicios.has(muestra.id_servicio)
+                    )
+                );
+                setCategorias(respuestaCategorias.data);
+            } catch (errorCarga) {
+                if (activa) {
+                    setErrorPortafolio(
+                        errorCarga.response?.data?.detail ||
+                        "No se pudo cargar el portafolio de esta empresa."
+                    );
+                }
+            }
+        };
+
+        cargarPortafolio();
+        return () => {
+            activa = false;
+        };
+    }, [empresa, idEmpresa]);
 
     if (!empresa) {
 
@@ -157,6 +216,48 @@ function DetalleEmpresa() {
                                     )}
 
                                 </div>
+
+                                <section className="empresa-public-portafolio mt-5">
+                                    <h2>Eventos y trabajos realizados</h2>
+                                    {errorPortafolio && (
+                                        <p role="alert">{errorPortafolio}</p>
+                                    )}
+                                    <div className="empresa-public-portafolio-grid">
+                                        {eventos.map((evento) => (
+                                            <article
+                                                className="empresa-public-evento"
+                                                key={evento.id_evento}
+                                            >
+                                                <span>Evento realizado</span>
+                                                <h3>{evento.nombre_evento}</h3>
+                                                <p>
+                                                    {categorias.find(
+                                                        (categoria) =>
+                                                            categoria.id_categoria === evento.id_categoria
+                                                    )?.nombre_categoria}
+                                                </p>
+                                                <p>{evento.descripcion_evento}</p>
+                                            </article>
+                                        ))}
+                                        {muestras.map((muestra) => (
+                                            <article
+                                                className="empresa-public-muestra"
+                                                key={muestra.id_muestra}
+                                            >
+                                                {muestra.url && (
+                                                    <img
+                                                        src={muestra.url}
+                                                        alt={muestra.descripcion_muestra || "Trabajo realizado"}
+                                                    />
+                                                )}
+                                                <p>{muestra.descripcion_muestra}</p>
+                                            </article>
+                                        ))}
+                                    </div>
+                                    {!errorPortafolio && eventos.length === 0 && muestras.length === 0 && (
+                                        <p>Esta empresa aún no ha publicado eventos o trabajos.</p>
+                                    )}
+                                </section>
 
                             </div>
 

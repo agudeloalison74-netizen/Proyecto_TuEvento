@@ -1040,6 +1040,18 @@
 
 @media (max-width: 767px) {
 
+    .hero-section .row,
+    .featured-section .row {
+        margin-left: 0;
+        margin-right: 0;
+    }
+
+    .featured-image {
+        display: block;
+        max-width: 100%;
+        height: auto;
+    }
+
     .hero {
         text-align: center;
     }

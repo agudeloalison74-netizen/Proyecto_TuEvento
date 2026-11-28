@@ -10,6 +10,7 @@ import {
     responderResena
 } from "../services/resenaService";
 import "../styles/actividad.css";
+import api from "../services/api";
 
 function SolicitudesEmpresa() {
     const [searchParams] = useSearchParams();
@@ -25,17 +26,25 @@ function SolicitudesEmpresa() {
     const [accion, setAccion] = useState("");
     const [error, setError] = useState("");
     const [mensaje, setMensaje] = useState("");
+    const [mensajes, setMensajes] = useState([]);
+    const [mensajesResponder, setMensajesResponder] = useState({});
 
     const cargarDatos = useCallback(async () => {
         setCargando(true);
         setError("");
         try {
-            const [solicitudesEmpresa, resenasEmpresa] = await Promise.all([
+            const [
+                solicitudesEmpresa,
+                resenasEmpresa,
+                respuestaMensajes
+            ] = await Promise.all([
                 listarSolicitudesEmpresa(),
-                listarResenasEmpresa()
+                listarResenasEmpresa(),
+                api.get("/mensajes/empresa")
             ]);
             setSolicitudes(solicitudesEmpresa);
             setResenas(resenasEmpresa);
+            setMensajes(respuestaMensajes.data);
             setRespuestas(Object.fromEntries(
                 resenasEmpresa.map((resena) => [
                     resena.id_resena,
@@ -54,6 +63,10 @@ function SolicitudesEmpresa() {
 
     useEffect(() => {
         cargarDatos();
+        const intervalo = window.setInterval(cargarDatos, 15000);
+        return () => {
+            window.clearInterval(intervalo);
+        };
     }, [cargarDatos]);
 
     const handleEstado = async (solicitud, estado) => {
@@ -74,7 +87,9 @@ function SolicitudesEmpresa() {
             setMensaje(
                 estado === "ACEPTADA"
                     ? "Aceptaste la solicitud del cliente."
-                    : "Rechazaste la solicitud del cliente."
+                    : estado === "RECHAZADA"
+                        ? "Rechazaste la solicitud del cliente."
+                        : "El evento quedó marcado como finalizado."
             );
         } catch (errorEstado) {
             setError(
@@ -105,6 +120,33 @@ function SolicitudesEmpresa() {
             setError(
                 errorRespuesta.response?.data?.detail ||
                 "No se pudo publicar la respuesta."
+            );
+        } finally {
+            setAccion("");
+        }
+    };
+
+    const responderMensaje = async (evento, mensajeOriginal) => {
+        evento.preventDefault();
+        setAccion(`mensaje-${mensajeOriginal.id_mensaje}`);
+        setError("");
+        setMensaje("");
+        try {
+            const respuesta = await api.post("/mensajes/", {
+                id_empresa: mensajeOriginal.id_empresa,
+                id_destinatario: mensajeOriginal.id_remitente,
+                contenido: mensajesResponder[mensajeOriginal.id_mensaje] || ""
+            });
+            setMensajes((actuales) => [...actuales, respuesta.data]);
+            setMensajesResponder((actuales) => ({
+                ...actuales,
+                [mensajeOriginal.id_mensaje]: ""
+            }));
+            setMensaje("Respuesta enviada correctamente.");
+        } catch (errorMensaje) {
+            setError(
+                errorMensaje.response?.data?.detail ||
+                "No se pudo enviar la respuesta."
             );
         } finally {
             setAccion("");
@@ -143,6 +185,14 @@ function SolicitudesEmpresa() {
                         onClick={() => setSeccion("comentarios")}
                     >
                         Comentarios ({resenas.length})
+                    </button>
+                    <button
+                        type="button"
+                        className={seccion === "mensajes" ? "activo" : ""}
+                        aria-pressed={seccion === "mensajes"}
+                        onClick={() => setSeccion("mensajes")}
+                    >
+                        Mensajes ({mensajes.length})
                     </button>
                 </nav>
 
@@ -229,6 +279,23 @@ function SolicitudesEmpresa() {
                                             </button>
                                         </div>
                                     )}
+                                    {solicitud.estado.toUpperCase() === "ACEPTADA" && (
+                                        <div className="actividad-actions">
+                                            <button
+                                                type="button"
+                                                className="actividad-button"
+                                                disabled={Boolean(accion)}
+                                                onClick={() =>
+                                                    handleEstado(
+                                                        solicitud,
+                                                        "FINALIZADA"
+                                                    )
+                                                }
+                                            >
+                                                Finalizar evento
+                                            </button>
+                                        </div>
+                                    )}
                                 </article>
                             ))}
                         </section>
@@ -296,6 +363,69 @@ function SolicitudesEmpresa() {
                             ))}
                         </section>
                     )
+                )}
+                {!cargando && !error && seccion === "mensajes" && (
+                    <section className="actividad-lista" aria-label="Mensajes empresariales">
+                        {mensajes.length === 0 ? (
+                            <div className="actividad-empty">
+                                <h2>No tienes mensajes</h2>
+                                <p>Las conversaciones con clientes aparecerán aquí.</p>
+                            </div>
+                        ) : (
+                            mensajes.map((item) => (
+                                <article
+                                    className="actividad-card"
+                                    key={item.id_mensaje}
+                                >
+                                    <p>{item.contenido}</p>
+                                    {item.id_destinatario !== item.id_remitente && (
+                                        <small>
+                                            {new Date(item.creado_en).toLocaleString("es-CO")}
+                                        </small>
+                                    )}
+                                    <form
+                                        className="actividad-reply-form"
+                                        onSubmit={(evento) =>
+                                            responderMensaje(evento, item)
+                                        }
+                                    >
+                                        <label
+                                            className="actividad-label"
+                                            htmlFor={`mensaje-${item.id_mensaje}`}
+                                        >
+                                            Responder al cliente
+                                        </label>
+                                        <textarea
+                                            id={`mensaje-${item.id_mensaje}`}
+                                            className="actividad-input"
+                                            rows="3"
+                                            maxLength="2000"
+                                            value={
+                                                mensajesResponder[item.id_mensaje] || ""
+                                            }
+                                            onChange={(evento) =>
+                                                setMensajesResponder(
+                                                    (actuales) => ({
+                                                        ...actuales,
+                                                        [item.id_mensaje]:
+                                                            evento.target.value
+                                                    })
+                                                )
+                                            }
+                                            required
+                                        />
+                                        <button
+                                            type="submit"
+                                            className="actividad-button"
+                                            disabled={Boolean(accion)}
+                                        >
+                                            Enviar respuesta
+                                        </button>
+                                    </form>
+                                </article>
+                            ))
+                        )}
+                    </section>
                 )}
             </div>
         </main>

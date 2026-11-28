@@ -75,4 +75,12 @@ def get_current_user(
             detail="Usuario no encontrado"
         )
 
+    estado = getattr(usuario, "estado", "ACTIVA") or "ACTIVA"
+    estado = estado.upper()
+    if estado in {"BLOQUEADA", "SUSPENDIDA"}:
+        raise HTTPException(
+            status_code=status.HTTP_423_LOCKED,
+            detail="La cuenta está bloqueada temporalmente."
+        )
+
     return usuario

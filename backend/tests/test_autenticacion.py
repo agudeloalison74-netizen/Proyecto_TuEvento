@@ -1,5 +1,8 @@
 import re
 
+from app.models.usuario import Usuario
+from app.utils.security import decode_access_token, password_needs_rehash
+
 
 def datos_usuario():
     return {
@@ -71,6 +74,40 @@ def test_login_exitoso(client):
 
     assert "access_token" in datos
     assert datos["token_type"] == "bearer"
+    payload = decode_access_token(datos["access_token"])
+    assert payload["nombre_usuario"] == usuario["nombre_usuario"]
+    assert payload["apellido_usuario"] == usuario["apellido_usuario"]
+
+
+def test_registro_guarda_bcrypt_y_migra_texto_plano(client, db):
+    usuario = datos_usuario()
+    usuario["correo_usuario"] = "bcrypt@test.com"
+
+    respuesta = client.post(
+        "/api/v1/usuarios/auth/registro",
+        json=usuario
+    )
+    assert respuesta.status_code == 201
+
+    registro = db.query(Usuario).filter(
+        Usuario.correo_usuario == usuario["correo_usuario"]
+    ).first()
+    assert registro.contrasena_usuario.startswith("$2")
+    assert not password_needs_rehash(registro.contrasena_usuario)
+
+    registro.contrasena_usuario = usuario["contrasena_usuario"]
+    db.commit()
+
+    login = client.post(
+        "/api/v1/usuarios/auth/login",
+        json={
+            "correo_usuario": usuario["correo_usuario"],
+            "contrasena_usuario": usuario["contrasena_usuario"]
+        }
+    )
+    assert login.status_code == 200
+    db.refresh(registro)
+    assert registro.contrasena_usuario.startswith("$2")
 
 
 # CP-AUT-05: Inicio de sesión con credenciales incorrectas
@@ -85,6 +122,35 @@ def test_login_credenciales_incorrectas(client):
     )
 
     assert respuesta.status_code == 401
+
+
+def test_cuenta_se_bloquea_despues_de_cinco_intentos(client):
+    usuario = datos_usuario()
+    usuario["correo_usuario"] = "bloqueo@test.com"
+    registro = client.post(
+        "/api/v1/usuarios/auth/registro",
+        json=usuario
+    )
+    assert registro.status_code == 201
+
+    for _ in range(4):
+        respuesta = client.post(
+            "/api/v1/usuarios/auth/login",
+            json={
+                "correo_usuario": usuario["correo_usuario"],
+                "contrasena_usuario": "Incorrecta#2026"
+            }
+        )
+        assert respuesta.status_code == 401
+
+    bloqueada = client.post(
+        "/api/v1/usuarios/auth/login",
+        json={
+            "correo_usuario": usuario["correo_usuario"],
+            "contrasena_usuario": "Incorrecta#2026"
+        }
+    )
+    assert bloqueada.status_code == 423
 
 
 def test_recuperacion_envia_codigo_y_contrasena_temporal(

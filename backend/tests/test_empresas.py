@@ -9,9 +9,10 @@ from app.models.servicio import Servicio
 from app.models.usuario import Usuario
 
 
-def preparar_datos_empresa(client, db):
+def preparar_datos_empresa(client, db, rol="Cliente"):
     # Registrar un usuario de prueba
     usuario = datos_usuario()
+    usuario["rol"] = rol
 
     respuesta = client.post(
         "/api/v1/usuarios/auth/registro",
@@ -66,18 +67,49 @@ def test_registrar_empresa_exitoso(client, db):
 
     respuesta = client.post(
         "/api/v1/empresas/",
-        json=empresa
+        json=empresa,
+        headers=admin_headers(client)
     )
 
     assert respuesta.status_code == 201
     assert respuesta.json()["nombre_empresa"] == "Eventos Prueba"
 
 
+def test_registrar_empresa_requiere_autenticacion_y_rol_admitido(client, db):
+    empresa = preparar_datos_empresa(client, db)
+
+    anonimo = client.post(
+        "/api/v1/empresas/",
+        json=empresa
+    )
+    assert anonimo.status_code == 401
+
+    login = client.post(
+        "/api/v1/usuarios/auth/login",
+        json={
+            "correo_usuario": "laura.qa@test.com",
+            "contrasena_usuario": "Evento#2026"
+        }
+    )
+    cliente = client.post(
+        "/api/v1/empresas/",
+        json=empresa,
+        headers={
+            "Authorization": f"Bearer {login.json()['access_token']}"
+        }
+    )
+    assert cliente.status_code == 403
+
+
 # CP-EMP-03: Buscar empresa existente
 def test_buscar_empresa_existente(client, db):
     empresa = preparar_datos_empresa(client, db)
 
-    client.post("/api/v1/empresas/", json=empresa)
+    client.post(
+        "/api/v1/empresas/",
+        json=empresa,
+        headers=admin_headers(client)
+    )
 
     respuesta = client.get(
         f"/api/v1/empresas/{empresa['id_empresa']}"
@@ -98,8 +130,17 @@ def test_buscar_empresa_inexistente(client):
 def test_registrar_empresa_nit_duplicado(client, db):
     empresa = preparar_datos_empresa(client, db)
 
-    primera = client.post("/api/v1/empresas/", json=empresa)
-    segunda = client.post("/api/v1/empresas/", json=empresa)
+    headers = admin_headers(client)
+    primera = client.post(
+        "/api/v1/empresas/",
+        json=empresa,
+        headers=headers
+    )
+    segunda = client.post(
+        "/api/v1/empresas/",
+        json=empresa,
+        headers=headers
+    )
 
     assert primera.status_code == 201
     assert segunda.status_code == 400
@@ -112,7 +153,8 @@ def test_registrar_empresa_ciudad_inexistente(client, db):
 
     respuesta = client.post(
         "/api/v1/empresas/",
-        json=empresa
+        json=empresa,
+        headers=admin_headers(client)
     )
 
     assert respuesta.status_code == 400
@@ -126,7 +168,8 @@ def test_registrar_empresa_usuario_inexistente(client, db):
 
     respuesta = client.post(
         "/api/v1/empresas/",
-        json=empresa
+        json=empresa,
+        headers=admin_headers(client)
     )
 
     assert respuesta.status_code == 400
@@ -137,11 +180,16 @@ def test_registrar_empresa_usuario_inexistente(client, db):
 def test_eliminar_empresa_existente(client, db):
     empresa = preparar_datos_empresa(client, db)
 
-    client.post("/api/v1/empresas/", json=empresa)
+    headers = admin_headers(client)
+    client.post(
+        "/api/v1/empresas/",
+        json=empresa,
+        headers=headers
+    )
 
     respuesta = client.delete(
         f"/api/v1/empresas/{empresa['id_empresa']}",
-        headers=admin_headers(client)
+        headers=headers
     )
 
     assert respuesta.status_code == 204
@@ -165,7 +213,11 @@ def test_eliminar_empresa_inexistente(client):
 
 def test_eliminar_empresa_requiere_administrador(client, db):
     empresa = preparar_datos_empresa(client, db)
-    client.post("/api/v1/empresas/", json=empresa)
+    client.post(
+        "/api/v1/empresas/",
+        json=empresa,
+        headers=admin_headers(client)
+    )
 
     respuesta = client.delete(
         f"/api/v1/empresas/{empresa['id_empresa']}"
@@ -184,6 +236,16 @@ def test_empresa_solo_ve_sus_servicios(client, db):
     )
     assert registro.status_code == 201
     id_usuario = registro.json()["id_usuario"]
+    login = client.post(
+        "/api/v1/usuarios/auth/login",
+        json={
+            "correo_usuario": datos_usuario_empresa["correo_usuario"],
+            "contrasena_usuario": datos_usuario_empresa["contrasena_usuario"]
+        }
+    )
+    headers = {
+        "Authorization": f"Bearer {login.json()['access_token']}"
+    }
 
     db.add(
         Departamento(
@@ -212,7 +274,8 @@ def test_empresa_solo_ve_sus_servicios(client, db):
     }
     assert client.post(
         "/api/v1/empresas/",
-        json=empresa_propia
+        json=empresa_propia,
+        headers=headers
     ).status_code == 201
 
     usuario_ajeno = Usuario(
@@ -256,18 +319,9 @@ def test_empresa_solo_ve_sus_servicios(client, db):
     )
     db.commit()
 
-    login = client.post(
-        "/api/v1/usuarios/auth/login",
-        json={
-            "correo_usuario": datos_usuario_empresa["correo_usuario"],
-            "contrasena_usuario": datos_usuario_empresa["contrasena_usuario"]
-        }
-    )
-    token = login.json()["access_token"]
-
     respuesta = client.get(
         "/api/v1/empresas/mis-servicios",
-        headers={"Authorization": f"Bearer {token}"}
+        headers=headers
     )
 
     assert respuesta.status_code == 200
@@ -276,3 +330,134 @@ def test_empresa_solo_ve_sus_servicios(client, db):
         servicio["nombre_servicio"]
         for servicio in respuesta.json()["servicios"]
     ] == ["Servicio propio"]
+
+
+def test_empresa_solo_edita_servicios_propios(client, db):
+    datos_empresa = datos_usuario()
+    datos_empresa["correo_usuario"] = "empresa-crud@test.com"
+    datos_empresa["rol"] = "empresa"
+    registro = client.post(
+        "/api/v1/usuarios/auth/registro",
+        json=datos_empresa
+    )
+    assert registro.status_code == 201
+    id_usuario = registro.json()["id_usuario"]
+
+    db.add(Departamento(
+        id_departamento=1,
+        nombre_departamento="Cundinamarca"
+    ))
+    db.commit()
+    db.add(Ciudad(
+        id_ciudad=1,
+        nombre_ciudad="Bogota",
+        id_departamento=1
+    ))
+    db.commit()
+    db.add(Empresa(
+        id_empresa="901000010",
+        nombre_empresa="Empresa CRUD",
+        descripcion_empresa="Descripción",
+        contacto_empresa="3001112233",
+        direccion_empresa="Calle 10",
+        id_ciudad=1,
+        id_usuario=id_usuario
+    ))
+    db.add(Servicio(
+        id_servicio=10,
+        nombre_servicio="Servicio propio",
+        descripcion_servicio="Original",
+        precio_referencia=100000,
+        id_empresa="901000010"
+    ))
+    db.add(Servicio(
+        id_servicio=11,
+        nombre_servicio="Servicio ajeno",
+        descripcion_servicio="Ajeno",
+        precio_referencia=150000,
+        id_empresa="999999999"
+    ))
+    db.commit()
+
+    login = client.post(
+        "/api/v1/usuarios/auth/login",
+        json={
+            "correo_usuario": datos_empresa["correo_usuario"],
+            "contrasena_usuario": datos_empresa["contrasena_usuario"]
+        }
+    )
+    headers = {
+        "Authorization": f"Bearer {login.json()['access_token']}"
+    }
+
+    actualizado = client.put(
+        "/api/v1/servicios/10",
+        headers=headers,
+        json={
+            "nombre_servicio": "Servicio actualizado",
+            "descripcion_servicio": "Nueva descripción",
+            "precio_referencia": 125000
+        }
+    )
+    assert actualizado.status_code == 200
+
+    ajeno = client.put(
+        "/api/v1/servicios/11",
+        headers=headers,
+        json={
+            "nombre_servicio": "Intento ajeno",
+            "descripcion_servicio": "No permitido",
+            "precio_referencia": 1
+        }
+    )
+    assert ajeno.status_code == 404
+
+    eliminado = client.delete(
+        "/api/v1/servicios/10",
+        headers=headers
+    )
+    assert eliminado.status_code == 204
+
+
+def test_administrador_puede_editar_empresa(client, db):
+    empresa = preparar_datos_empresa(client, db)
+    headers = admin_headers(client)
+    creada = client.post(
+        "/api/v1/empresas/",
+        json=empresa,
+        headers=headers
+    )
+    assert creada.status_code == 201
+
+    respuesta = client.put(
+        f"/api/v1/empresas/{empresa['id_empresa']}",
+        headers=headers,
+        json={
+            "nombre_empresa": "Eventos Actualizados",
+            "descripcion_empresa": "Nueva descripción",
+            "contacto_empresa": "3009998877",
+            "direccion_empresa": "Carrera 50",
+            "id_ciudad": 1
+        }
+    )
+    assert respuesta.status_code == 200
+    assert respuesta.json()["nombre_empresa"] == "Eventos Actualizados"
+
+
+def test_administrador_suspende_empresa(client, db):
+    empresa = preparar_datos_empresa(client, db)
+    headers = admin_headers(client)
+    creada = client.post(
+        "/api/v1/empresas/",
+        json=empresa,
+        headers=headers
+    )
+    assert creada.status_code == 201
+
+    respuesta = client.patch(
+        f"/api/v1/empresas/{empresa['id_empresa']}/estado",
+        headers=headers,
+        json={"estado": "SUSPENDIDA"}
+    )
+    assert respuesta.status_code == 200
+    assert respuesta.json()["estado"] == "SUSPENDIDA"

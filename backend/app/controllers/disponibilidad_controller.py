@@ -1,7 +1,9 @@
 from sqlalchemy.orm import Session
+from datetime import datetime, timezone
 
 from app.models.disponibilidad import Disponibilidad
 from app.models.servicio import Servicio
+from app.models.reserva import Reserva
 
 from app.schemas.disponibilidad_schema import DisponibilidadCreate
 
@@ -25,6 +27,16 @@ def crear_disponibilidad(
     db: Session,
     disponibilidad: DisponibilidadCreate
 ):
+    estado_normalizado = disponibilidad.estado.strip().upper()
+    if estado_normalizado not in {"DISPONIBLE", "OCUPADO"}:
+        return None, "Estado de disponibilidad no válido"
+    disponibilidad.estado = estado_normalizado
+    ahora = datetime.now(timezone.utc).replace(tzinfo=None)
+    if disponibilidad.fecha_hora.date() <= ahora.date():
+        return None, (
+            "La disponibilidad debe registrarse "
+            "para una fecha posterior al día actual"
+        )
 
     if disponibilidad.id_servicio is not None:
 
@@ -35,6 +47,13 @@ def crear_disponibilidad(
         if not servicio:
 
             return None, "El servicio indicado no existe"
+
+        duplicada = db.query(Disponibilidad).filter(
+            Disponibilidad.id_servicio == disponibilidad.id_servicio,
+            Disponibilidad.fecha_hora == disponibilidad.fecha_hora
+        ).first()
+        if duplicada:
+            return None, "Ya existe disponibilidad para esa fecha y hora"
 
     nueva_disponibilidad = Disponibilidad(
         fecha_hora=disponibilidad.fecha_hora,
@@ -64,6 +83,15 @@ def eliminar_disponibilidad(
 
     if not disponibilidad:
         return None
+
+    if disponibilidad.id_servicio is not None:
+        reserva_aceptada = db.query(Reserva).filter(
+            Reserva.id_servicio == disponibilidad.id_servicio,
+            Reserva.fecha_hora == disponibilidad.fecha_hora,
+            Reserva.estado == "ACEPTADA"
+        ).first()
+        if reserva_aceptada:
+            return "BLOQUEADA"
 
     db.delete(disponibilidad)
     db.commit()
