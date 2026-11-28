@@ -9,9 +9,13 @@ function Login() {
 
     const [correo, setCorreo] = useState("");
     const [contrasena, setContrasena] = useState("");
+    const [errorLogin, setErrorLogin] = useState("");
+    const [iniciando, setIniciando] = useState(false);
 
     const handleSubmit = async (e) => {
         e.preventDefault();
+        setErrorLogin("");
+        setIniciando(true);
 
         try {
             const datosLogin = {
@@ -56,7 +60,9 @@ function Login() {
                 datosUsuario = {
                     id_usuario: Number(payload.sub),
                     rol: payload.rol,
-                    correo_usuario: payload.correo
+                    correo_usuario: payload.correo,
+                    nombre_usuario: payload.nombre_usuario,
+                    apellido_usuario: payload.apellido_usuario
                 };
 
             } catch (error) {
@@ -239,19 +245,12 @@ function Login() {
                 error
             );
 
-            if (error.response?.data?.detail) {
-
-                alert(
-                    error.response.data.detail
-                );
-
-            } else {
-
-                alert(
-                    "Correo o contraseña incorrectos."
-                );
-
-            }
+            setErrorLogin(
+                error.response?.data?.detail ||
+                "Correo o contraseña incorrectos."
+            );
+        } finally {
+            setIniciando(false);
         }
     };
 
@@ -366,9 +365,16 @@ function Login() {
                             <button
                                 type="submit"
                                 className="login-button"
+                                disabled={iniciando}
                             >
-                                Iniciar sesión
+                                {iniciando ? "Iniciando sesión..." : "Iniciar sesión"}
                             </button>
+
+                            {errorLogin && (
+                                <p className="login-alert" role="alert">
+                                    {errorLogin}
+                                </p>
+                            )}
 
                         </form>
 

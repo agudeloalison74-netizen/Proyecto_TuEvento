@@ -5,7 +5,7 @@ from app.models.ciudad import Ciudad
 from app.models.usuario import Usuario
 from app.models.servicio import Servicio
 
-from app.schemas.empresa_schema import EmpresaCreate
+from app.schemas.empresa_schema import EmpresaCreate, EmpresaUpdate
 
 
 def obtener_empresas(db: Session):
@@ -101,6 +101,37 @@ def crear_empresa(
     db.refresh(nueva_empresa)
 
     return nueva_empresa, None
+
+
+def actualizar_empresa(
+    db: Session,
+    id_usuario: int,
+    datos: EmpresaUpdate
+):
+    empresa = (
+        db.query(Empresa)
+        .filter(Empresa.id_usuario == id_usuario)
+        .first()
+    )
+
+    if not empresa:
+        return None, "No hay una empresa asociada a esta cuenta"
+
+    ciudad = db.query(Ciudad).filter(
+        Ciudad.id_ciudad == datos.id_ciudad
+    ).first()
+    if not ciudad:
+        return None, "La ciudad indicada no existe"
+
+    empresa.nombre_empresa = datos.nombre_empresa
+    empresa.descripcion_empresa = datos.descripcion_empresa
+    empresa.contacto_empresa = datos.contacto_empresa
+    empresa.direccion_empresa = datos.direccion_empresa
+    empresa.id_ciudad = datos.id_ciudad
+
+    db.commit()
+    db.refresh(empresa)
+    return empresa, None
 
 
 def eliminar_empresa(

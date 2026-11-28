@@ -28,3 +28,9 @@ class Muestra(Base):
         ForeignKey("servicio.id_servicio"),
         nullable=False
     )
+
+    estado_moderacion = Column(
+        String(30),
+        nullable=False,
+        default="PENDIENTE"
+    )

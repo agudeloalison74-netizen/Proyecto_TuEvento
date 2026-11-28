@@ -18,6 +18,9 @@ function Perfil() {
     const [errorContrasena, setErrorContrasena] = useState("");
     const [mensajePerfil, setMensajePerfil] = useState("");
     const [mensajeContrasena, setMensajeContrasena] = useState("");
+    const [guardandoEmpresa, setGuardandoEmpresa] = useState(false);
+    const [mensajeEmpresa, setMensajeEmpresa] = useState("");
+    const [suscripcion, setSuscripcion] = useState(null);
     const [contrasenaActual, setContrasenaActual] = useState("");
     const [contrasenaNueva, setContrasenaNueva] = useState("");
     const [confirmacion, setConfirmacion] = useState("");
@@ -76,6 +79,18 @@ function Perfil() {
                             errorCargaEmpresa.response?.data?.detail ||
                             "No se pudo cargar la información de la empresa."
                         );
+                    }
+                }
+                try {
+                    const respuestaSuscripcion = await api.get(
+                        "/suscripciones/mi-suscripcion"
+                    );
+                    if (activa) {
+                        setSuscripcion(respuestaSuscripcion.data);
+                    }
+                } catch {
+                    if (activa) {
+                        setSuscripcion(null);
                     }
                 }
             }
@@ -161,6 +176,35 @@ function Perfil() {
             );
         } finally {
             setGuardandoContrasena(false);
+        }
+    };
+
+    const guardarEmpresa = async (evento) => {
+        evento.preventDefault();
+        setGuardandoEmpresa(true);
+        setMensajeEmpresa("");
+        setErrorEmpresa("");
+
+        try {
+            const respuesta = await api.put("/empresas/mi-perfil", {
+                nombre_empresa: empresa.empresa.nombre_empresa,
+                descripcion_empresa: empresa.empresa.descripcion_empresa,
+                contacto_empresa: empresa.empresa.contacto_empresa,
+                direccion_empresa: empresa.empresa.direccion_empresa,
+                id_ciudad: empresa.empresa.id_ciudad
+            });
+            setEmpresa((actual) => ({
+                ...actual,
+                empresa: respuesta.data
+            }));
+            setMensajeEmpresa("Los datos de la empresa se actualizaron.");
+        } catch (errorGuardarEmpresa) {
+            setErrorEmpresa(
+                errorGuardarEmpresa.response?.data?.detail ||
+                "No fue posible actualizar la empresa."
+            );
+        } finally {
+            setGuardandoEmpresa(false);
         }
     };
 
@@ -358,6 +402,81 @@ function Perfil() {
                                             </div>
                                         </dl>
                                     )}
+                                    {empresa && (
+                                        <form onSubmit={guardarEmpresa} className="perfil-fields">
+                                            <div className="perfil-field">
+                                                <label htmlFor="empresa-nombre">Nombre comercial</label>
+                                                <input
+                                                    id="empresa-nombre"
+                                                    value={empresa.empresa.nombre_empresa}
+                                                    onChange={(evento) => setEmpresa((actual) => ({
+                                                        ...actual,
+                                                        empresa: {
+                                                            ...actual.empresa,
+                                                            nombre_empresa: evento.target.value
+                                                        }
+                                                    }))}
+                                                    required
+                                                />
+                                            </div>
+                                            <div className="perfil-field">
+                                                <label htmlFor="empresa-contacto">Contacto</label>
+                                                <input
+                                                    id="empresa-contacto"
+                                                    value={empresa.empresa.contacto_empresa || ""}
+                                                    onChange={(evento) => setEmpresa((actual) => ({
+                                                        ...actual,
+                                                        empresa: {
+                                                            ...actual.empresa,
+                                                            contacto_empresa: evento.target.value
+                                                        }
+                                                    }))}
+                                                />
+                                            </div>
+                                            <div className="perfil-field">
+                                                <label htmlFor="empresa-direccion">Dirección</label>
+                                                <input
+                                                    id="empresa-direccion"
+                                                    value={empresa.empresa.direccion_empresa || ""}
+                                                    onChange={(evento) => setEmpresa((actual) => ({
+                                                        ...actual,
+                                                        empresa: {
+                                                            ...actual.empresa,
+                                                            direccion_empresa: evento.target.value
+                                                        }
+                                                    }))}
+                                                />
+                                            </div>
+                                            <button
+                                                type="submit"
+                                                className="perfil-primary-button"
+                                                disabled={guardandoEmpresa}
+                                            >
+                                                {guardandoEmpresa ? "Guardando..." : "Guardar empresa"}
+                                            </button>
+                                            {mensajeEmpresa && (
+                                                <p className="perfil-success" role="status">{mensajeEmpresa}</p>
+                                            )}
+                                        </form>
+                                    )}
+                                    {suscripcion && (
+                                        <dl className="perfil-company-details">
+                                            <div>
+                                                <dt>Suscripción</dt>
+                                                <dd>{suscripcion.estado}</dd>
+                                            </div>
+                                            {suscripcion.fecha_vencimiento && (
+                                                <div>
+                                                    <dt>Vencimiento</dt>
+                                                    <dd>
+                                                        {new Date(
+                                                            `${suscripcion.fecha_vencimiento}T00:00:00`
+                                                        ).toLocaleDateString("es-CO")}
+                                                    </dd>
+                                                </div>
+                                            )}
+                                        </dl>
+                                    )}
                                     <Link className="perfil-text-link" to="/empresa-home">
                                         Administrar mis servicios
                                     </Link>
@@ -385,6 +504,9 @@ function Perfil() {
                                         </Link>
                                         <Link to="/cliente/comentarios">
                                             Comentarios hechos
+                                        </Link>
+                                        <Link to="/cliente/actividad">
+                                            Notificaciones y mensajes
                                         </Link>
                                     </div>
                                 </section>

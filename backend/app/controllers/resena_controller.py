@@ -123,7 +123,7 @@ def crear_resena(
         else datetime.now()
     )
     if (
-        reserva.estado.upper() not in {"ACEPTADA", "CONFIRMADA", "REALIZADA"}
+        reserva.estado.upper() != "FINALIZADA"
         or reserva.fecha_hora > ahora
     ):
         raise HTTPException(

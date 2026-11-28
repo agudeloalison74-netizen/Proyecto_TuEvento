@@ -1,9 +1,14 @@
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from fastapi import Depends, HTTPException, status
+import bcrypt
 
 from datetime import datetime, timedelta, timezone
 
 from jose import jwt
+from sqlalchemy.orm import Session
+from app.config.database import get_db
+from app.models.usuario import Usuario
+from app.models.empresa import Empresa
 
 from app.config.settings import SECRET_KEY
 
@@ -16,14 +21,19 @@ ALGORITHM = "HS256"
 
 ACCESS_TOKEN_EXPIRE_MINUTES = 60
 
+BCRYPT_COST = 12
+
 
 # =========================================================
-# MANEJO DE CONTRASEÑA (TEXTO PLANO)
+# MANEJO DE CONTRASEÑA
 # =========================================================
 
 def hash_password(password: str) -> str:
-    # Devuelve la contraseña tal cual, sin aplicar hash
-    return password
+    password_bytes = password.encode("utf-8")
+    return bcrypt.hashpw(
+        password_bytes,
+        bcrypt.gensalt(rounds=BCRYPT_COST)
+    ).decode("utf-8")
 
 
 # =========================================================
@@ -34,8 +44,29 @@ def verify_password(
     plain_password: str,
     hashed_password: str
 ) -> bool:
-    # Compara directamente los strings
+    if hashed_password.startswith("$2"):
+        try:
+            return bcrypt.checkpw(
+                plain_password.encode("utf-8"),
+                hashed_password.encode("utf-8")
+            )
+        except (TypeError, ValueError):
+            return False
+
     return plain_password == hashed_password
+
+
+def password_needs_rehash(hashed_password: str) -> bool:
+    if not hashed_password.startswith("$2"):
+        return True
+
+    try:
+        parts = hashed_password.split("$")
+        if len(parts) < 3:
+            return True
+        return int(parts[2]) < BCRYPT_COST
+    except (TypeError, ValueError):
+        return True
 
 
 # =========================================================
@@ -99,23 +130,64 @@ security = HTTPBearer()
 
 
 def get_current_user(
-    credentials: HTTPAuthorizationCredentials = Depends(security)
+    credentials: HTTPAuthorizationCredentials = Depends(security),
+    db: Session = Depends(get_db)
 ):
 
     token = credentials.credentials
 
     try:
-
         payload = decode_access_token(token)
-
-        return payload
-
     except Exception:
-
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Token inválido o expirado"
         )
+
+    user_id = payload.get("sub")
+    try:
+        usuario = db.query(Usuario).filter(
+            Usuario.id_usuario == int(user_id)
+        ).first()
+    except (TypeError, ValueError):
+        usuario = None
+
+    if not usuario:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Token inválido o expirado"
+        )
+
+    estado = (usuario.estado or "ACTIVA").upper()
+    if estado in {"BLOQUEADA", "SUSPENDIDA"}:
+        if usuario.bloqueado_hasta is not None:
+            if (
+                usuario.bloqueado_hasta
+                > datetime.now(timezone.utc).replace(tzinfo=None)
+            ):
+                raise HTTPException(
+                    status_code=status.HTTP_423_LOCKED,
+                    detail="La cuenta está bloqueada temporalmente."
+                )
+        else:
+            raise HTTPException(
+                status_code=status.HTTP_423_LOCKED,
+                detail="La cuenta está bloqueada temporalmente."
+            )
+
+    if usuario.rol.lower() == "empresa":
+        empresa = db.query(Empresa).filter(
+            Empresa.id_usuario == usuario.id_usuario
+        ).first()
+        if empresa and (
+            empresa.estado or "ACTIVA"
+        ).upper() in {"SUSPENDIDA", "BLOQUEADA"}:
+            raise HTTPException(
+                status_code=status.HTTP_423_LOCKED,
+                detail="La cuenta empresarial está suspendida."
+            )
+
+    return payload
 
 
 def get_admin_user(

@@ -8,6 +8,7 @@ from app.controllers.categoria_controller import (
     crear_categoria,
     eliminar_categoria
 )
+from app.utils.security import get_admin_user
 from app.schemas.categoria_schema import (
     CategoriaCreate,
     CategoriaResponse
@@ -59,13 +60,19 @@ def buscar_categoria(
 )
 def registrar_categoria(
     categoria: CategoriaCreate,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    _usuario_actual: dict = Depends(get_admin_user)
 ):
-
-    return crear_categoria(
+    categoria_creada = crear_categoria(
         db,
         categoria
     )
+    if categoria_creada is None:
+        raise HTTPException(
+            status_code=400,
+            detail="La categoría ya existe"
+        )
+    return categoria_creada
 
 # =========================================================
 # ELIMINAR CATEGORÍA
@@ -78,7 +85,8 @@ def registrar_categoria(
 )
 def eliminar_categoria_route(
     id_categoria: int,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    _usuario_actual: dict = Depends(get_admin_user)
 ):
 
     categoria = eliminar_categoria(

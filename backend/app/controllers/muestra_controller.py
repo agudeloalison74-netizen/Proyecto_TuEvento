@@ -1,5 +1,6 @@
 from sqlalchemy.orm import Session
 
+from app.models.empresa import Empresa
 from app.models.muestra import Muestra
 from app.models.servicio import Servicio
 
@@ -8,7 +9,22 @@ from app.schemas.muestra_schema import MuestraCreate
 
 def obtener_muestras(db: Session):
 
-    return db.query(Muestra).all()
+    return db.query(Muestra).filter(
+        Muestra.estado_moderacion == "APROBADO"
+    ).all()
+
+
+def obtener_muestras_empresa(
+    db: Session,
+    id_usuario: int
+):
+    return (
+        db.query(Muestra)
+        .join(Servicio, Muestra.id_servicio == Servicio.id_servicio)
+        .join(Empresa, Servicio.id_empresa == Empresa.id_empresa)
+        .filter(Empresa.id_usuario == id_usuario)
+        .all()
+    )
 
 
 def obtener_muestra(
@@ -17,7 +33,8 @@ def obtener_muestra(
 ):
 
     return db.query(Muestra).filter(
-        Muestra.id_muestra == id_muestra
+        Muestra.id_muestra == id_muestra,
+        Muestra.estado_moderacion == "APROBADO"
     ).first()
 
 
@@ -49,12 +66,16 @@ def crear_muestra(
 
 def eliminar_muestra(
     db: Session,
-    id_muestra: int
+    id_muestra: int,
+    id_usuario: int
 ):
     muestra = (
         db.query(Muestra)
+        .join(Servicio, Muestra.id_servicio == Servicio.id_servicio)
+        .join(Empresa, Servicio.id_empresa == Empresa.id_empresa)
         .filter(
-            Muestra.id_muestra == id_muestra
+            Muestra.id_muestra == id_muestra,
+            Empresa.id_usuario == id_usuario
         )
         .first()
     )

@@ -132,6 +132,24 @@ function MiEvento() {
 
         }
 
+        if (!fecha || !hora) {
+            setErrorEnvio(
+                "Debes seleccionar una fecha y hora posteriores al día actual."
+            );
+            return;
+        }
+
+        const fechaEvento = new Date(`${fecha}T${hora}:00`);
+        const manana = new Date();
+        manana.setHours(0, 0, 0, 0);
+        manana.setDate(manana.getDate() + 1);
+        if (fechaEvento < manana) {
+            setErrorEnvio(
+                "La fecha del evento debe ser posterior al día actual."
+            );
+            return;
+        }
+
 
         // ==================================================
         // OBTENER EL USUARIO AUTENTICADO

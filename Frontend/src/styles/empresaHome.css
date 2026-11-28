@@ -74,6 +74,52 @@
     box-shadow: 0 8px 24px rgba(48, 36, 61, 0.08);
 }
 
+.empresa-servicio-form {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 24px;
+    border-radius: 14px;
+    background: #fff;
+    box-shadow: 0 8px 24px rgba(48, 36, 61, 0.08);
+}
+
+.empresa-servicio-form input,
+.empresa-servicio-form textarea,
+.empresa-servicio-form select {
+    width: 100%;
+    padding: 11px 12px;
+    border: 1px solid #d8d1e1;
+    border-radius: 8px;
+    background: #fff;
+    color: #30243d;
+    font: inherit;
+}
+
+.empresa-servicio-form textarea {
+    min-height: 90px;
+    resize: vertical;
+}
+
+.empresa-servicio-form button,
+.empresa-servicio-card button {
+    align-self: flex-start;
+    padding: 10px 14px;
+    border: 0;
+    border-radius: 8px;
+    background: #6c2bd9;
+    color: #fff;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.empresa-servicio-form button:disabled,
+.empresa-servicio-card button:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
+}
+
 .empresa-servicio-card h2 {
     margin: 0 0 12px;
     font-size: 20px;
@@ -91,6 +137,45 @@
 
 .empresa-home-message {
     color: #6d6475;
+}
+
+.empresa-portafolio {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px;
+}
+
+.empresa-portafolio h2 {
+    margin-bottom: 6px;
+}
+
+.empresa-portafolio > div > p {
+    color: #6d6475;
+}
+
+.empresa-portafolio-lista {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 16px;
+    margin-top: 18px;
+}
+
+.empresa-portafolio-lista > p {
+    color: #6d6475;
+}
+
+.empresa-portafolio-lista .empresa-servicio-card {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.empresa-muestra-imagen {
+    width: 100%;
+    max-height: 220px;
+    border-radius: 10px;
+    object-fit: cover;
 }
 
 .recovery-feedback,
@@ -118,5 +203,9 @@
 
     .empresa-home-actions {
         flex-wrap: wrap;
+    }
+
+    .empresa-portafolio {
+        grid-template-columns: 1fr;
     }
 }

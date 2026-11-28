@@ -15,12 +15,43 @@ import { obtenerEmpresas } from "./services/empresaService";
 import api from "./services/api";
 import { cerrarSesion } from "./services/usuarioService";
 
+const ICONOS_CATEGORIA = {
+    matrimonios: "💍",
+    cumpleaños: "🎂",
+    quinceañeros: "👑",
+    fiestas: "🎉",
+    graduaciones: "🎓",
+    "baby showers": "👶",
+    "eventos empresariales": "💼",
+    conferencias: "🎤",
+    decoración: "✨",
+    catering: "🍽️",
+    fotografía: "📸",
+    "música y dj": "🎧"
+};
 
 function App() {
 
     const navigate = useNavigate();
 
     const [favoritos, setFavoritos] = useState([]);
+
+    useEffect(() => {
+        if (localStorage.getItem("usuarioAutenticado") !== "true") {
+            setFavoritos([]);
+            return;
+        }
+
+        api.get("/favoritos/")
+            .then((respuesta) => {
+                setFavoritos(
+                    respuesta.data.map((favorito) => favorito.id_empresa)
+                );
+            })
+            .catch(() => {
+                setFavoritos([]);
+            });
+    }, []);
 
     // =========================
     // SESIÓN
@@ -46,6 +77,40 @@ function App() {
 
     });
 
+    useEffect(() => {
+        if (!usuarioAutenticado || usuario?.nombre_usuario) {
+            return undefined;
+        }
+
+        let activa = true;
+        api.get("/usuarios/me")
+            .then((respuesta) => {
+                if (!activa) {
+                    return;
+                }
+
+                const usuarioActualizado = {
+                    ...(usuario || {}),
+                    ...respuesta.data
+                };
+                localStorage.setItem(
+                    "usuario",
+                    JSON.stringify(usuarioActualizado)
+                );
+                setUsuario(usuarioActualizado);
+            })
+            .catch((error) => {
+                console.error(
+                    "No se pudo cargar el perfil del usuario:",
+                    error
+                );
+            });
+
+        return () => {
+            activa = false;
+        };
+    }, [usuarioAutenticado, usuario]);
+
 
     // =========================
     // EMPRESAS
@@ -55,6 +120,7 @@ function App() {
 
     // Ciudades que vienen del backend
     const [ciudades, setCiudades] = useState([]);
+    const [categorias, setCategorias] = useState([]);
 
     // Estado de carga
     const [cargandoEmpresas, setCargandoEmpresas] = useState(true);
@@ -120,6 +186,7 @@ function App() {
 
                             return {
                                 id: empresa.id_empresa,
+                                id_empresa: empresa.id_empresa,
 
                                 nombre:
                                     empresa.nombre_empresa,
@@ -200,6 +267,24 @@ function App() {
 
         cargarDatos();
 
+    }, []);
+
+    useEffect(() => {
+        let activa = true;
+
+        api.get("/categorias/")
+            .then((respuesta) => {
+                if (activa) {
+                    setCategorias(respuesta.data);
+                }
+            })
+            .catch((error) => {
+                console.error("Error al cargar categorías:", error);
+            });
+
+        return () => {
+            activa = false;
+        };
     }, []);
 
 
@@ -290,84 +375,33 @@ function App() {
         usuario?.user?.nombre_usuario ||
         "Usuario";
 
-
-    // =========================
-    // CATEGORÍAS
-    // =========================
-
-    const categorias = [
-        {
-            nombre: "Matrimonios",
-            icono: "💍"
-        },
-        {
-            nombre: "Cumpleaños",
-            icono: "🎂"
-        },
-        {
-            nombre: "Quinceañeros",
-            icono: "👑"
-        },
-        {
-            nombre: "Fiestas",
-            icono: "🎉"
-        },
-        {
-            nombre: "Graduaciones",
-            icono: "🎓"
-        },
-        {
-            nombre: "Baby showers",
-            icono: "👶"
-        },
-        {
-            nombre: "Eventos empresariales",
-            icono: "💼"
-        },
-        {
-            nombre: "Conferencias",
-            icono: "🎤"
-        },
-        {
-            nombre: "Decoración",
-            icono: "✨"
-        },
-        {
-            nombre: "Catering",
-            icono: "🍽️"
-        },
-        {
-            nombre: "Fotografía",
-            icono: "📸"
-        },
-        {
-            nombre: "Música y DJ",
-            icono: "🎧"
-        }
-    ];
+    const esAdministrador = ["admin", "administrador"].includes(
+        usuario?.rol?.toLowerCase()
+    );
 
 
     // =========================
     // FAVORITOS
     // =========================
 
-    const toggleFavorito = (id) => {
+    const toggleFavorito = async (id) => {
+        if (localStorage.getItem("usuarioAutenticado") !== "true") {
+            navigate("/login");
+            return;
+        }
 
-        if (favoritos.includes(id)) {
-
-            setFavoritos(
-                favoritos.filter(
-                    favorito => favorito !== id
-                )
-            );
-
-        } else {
-
-            setFavoritos([
-                ...favoritos,
-                id
-            ]);
-
+        try {
+            if (favoritos.includes(id)) {
+                await api.delete(`/favoritos/${encodeURIComponent(id)}`);
+                setFavoritos(
+                    favoritos.filter((favorito) => favorito !== id)
+                );
+            } else {
+                await api.post(`/favoritos/${encodeURIComponent(id)}`);
+                setFavoritos([...favoritos, id]);
+            }
+        } catch (error) {
+            console.error("No se pudo actualizar el favorito:", error);
         }
     };
 
@@ -501,43 +535,45 @@ function App() {
                             {usuarioAutenticado ? (
 
                                 <>
-                                    <div className="dropdown">
-                                        <button
-                                            className="btn btn-outline-primary dropdown-toggle"
-                                            type="button"
-                                            data-bs-toggle="dropdown"
-                                        >
-                                            <i className="bi bi-grid-fill me-1"></i>
-                                            Gestión
-                                        </button>
+                                    {esAdministrador && (
+                                        <div className="dropdown">
+                                            <button
+                                                className="btn btn-outline-primary dropdown-toggle"
+                                                type="button"
+                                                data-bs-toggle="dropdown"
+                                            >
+                                                <i className="bi bi-grid-fill me-1"></i>
+                                                Gestión
+                                            </button>
 
-                                        <ul className="dropdown-menu dropdown-menu-end">
-                                            <li>
-                                                <Link className="dropdown-item" to="/empresas">
-                                                    <i className="bi bi-building-fill me-2"></i>
-                                                    Empresas
-                                                </Link>
-                                            </li>
-                                            <li>
-                                                <Link className="dropdown-item" to="/categorias">
-                                                    <i className="bi bi-tags-fill me-2"></i>
-                                                    Categorías
-                                                </Link>
-                                            </li>
-                                            <li>
-                                                <Link className="dropdown-item" to="/departamentos">
-                                                    <i className="bi bi-map-fill me-2"></i>
-                                                    Departamentos
-                                                </Link>
-                                            </li>
-                                            <li>
-                                                <Link className="dropdown-item" to="/resenas">
-                                                    <i className="bi bi-star-fill me-2"></i>
-                                                    Reseñas
-                                                </Link>
-                                            </li>
-                                        </ul>
-                                    </div>
+                                            <ul className="dropdown-menu dropdown-menu-end">
+                                                <li>
+                                                    <Link className="dropdown-item" to="/empresas">
+                                                        <i className="bi bi-building-fill me-2"></i>
+                                                        Empresas
+                                                    </Link>
+                                                </li>
+                                                <li>
+                                                    <Link className="dropdown-item" to="/categorias">
+                                                        <i className="bi bi-tags-fill me-2"></i>
+                                                        Categorías
+                                                    </Link>
+                                                </li>
+                                                <li>
+                                                    <Link className="dropdown-item" to="/departamentos">
+                                                        <i className="bi bi-map-fill me-2"></i>
+                                                        Departamentos
+                                                    </Link>
+                                                </li>
+                                                <li>
+                                                    <Link className="dropdown-item" to="/resenas">
+                                                        <i className="bi bi-star-fill me-2"></i>
+                                                        Reseñas
+                                                    </Link>
+                                                </li>
+                                            </ul>
+                                        </div>
+                                    )}
 
                                     <Link
                                         to="/perfil"
@@ -880,11 +916,13 @@ function App() {
                                     <div className="category-card">
 
                                         <div className="category-icon">
-                                            {categoria.icono}
+                                            {ICONOS_CATEGORIA[
+                                                categoria.nombre_categoria.toLowerCase()
+                                            ] || "🎉"}
                                         </div>
 
                                         <h5>
-                                            {categoria.nombre}
+                                            {categoria.nombre_categoria}
                                         </h5>
 
                                     </div>

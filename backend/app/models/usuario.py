@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String
+from sqlalchemy import Column, Integer, String, DateTime
 
 from app.config.database import Base
 
@@ -41,4 +41,27 @@ class Usuario(Base):
     rol = Column(
         String,
         nullable=False
+    )
+
+    estado = Column(
+        String(30),
+        nullable=False,
+        default="ACTIVA"
+    )
+
+    intentos_login = Column(
+        Integer,
+        nullable=False,
+        default=0
+    )
+
+    bloqueado_hasta = Column(
+        DateTime,
+        nullable=True
+    )
+
+    version_sesion = Column(
+        Integer,
+        nullable=False,
+        default=1
     )

@@ -1,3 +1,4 @@
+from tests.conftest import admin_headers
 
 # CP-CAT-01: Listar categorías
 def test_listar_categorias(client):
@@ -16,7 +17,8 @@ def test_registrar_categoria(client):
 
     respuesta = client.post(
         "/api/v1/categorias/",
-        json=categoria
+        json=categoria,
+        headers=admin_headers(client)
     )
 
     assert respuesta.status_code == 200
@@ -32,7 +34,8 @@ def test_buscar_categoria_existente(client):
 
     registro = client.post(
         "/api/v1/categorias/",
-        json=categoria
+        json=categoria,
+        headers=admin_headers(client)
     )
 
     id_categoria = registro.json()["id_categoria"]
@@ -52,15 +55,18 @@ def test_eliminar_categoria_existente(client):
         "descripcion_categoria": "Eventos de graduación"
     }
 
+    headers = admin_headers(client)
     registro = client.post(
         "/api/v1/categorias/",
-        json=categoria
+        json=categoria,
+        headers=headers
     )
 
     id_categoria = registro.json()["id_categoria"]
 
     respuesta = client.delete(
-        f"/api/v1/categorias/{id_categoria}"
+        f"/api/v1/categorias/{id_categoria}",
+        headers=headers
     )
 
     assert respuesta.status_code == 204

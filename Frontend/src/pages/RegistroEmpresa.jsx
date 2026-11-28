@@ -5,7 +5,10 @@ import "../styles/registro.css";
 
 import logo from "../assets/img/logo.png";
 
-import { registrarUsuario } from "../services/usuarioService";
+import {
+    iniciarSesion,
+    registrarUsuario
+} from "../services/usuarioService";
 import { registrarEmpresa } from "../services/empresaService";
 import api from "../services/api";
 
@@ -23,6 +26,8 @@ function RegistroEmpresa() {
     const [confirmarContrasena, setConfirmarContrasena] = useState("");
 
     const [ciudades, setCiudades] = useState([]);
+    const [errorRegistro, setErrorRegistro] = useState("");
+    const [guardando, setGuardando] = useState(false);
 
     // Obtener ciudades desde el backend
     useEffect(() => {
@@ -47,10 +52,11 @@ function RegistroEmpresa() {
 
     const handleSubmit = async (e) => {
         e.preventDefault();
+        setErrorRegistro("");
 
         // Verificar contraseñas
         if (contrasena !== confirmarContrasena) {
-            alert("Las contraseñas no coinciden.");
+            setErrorRegistro("Las contraseñas no coinciden.");
             return;
         }
 
@@ -61,10 +67,11 @@ function RegistroEmpresa() {
         );
 
         if (!ciudadSeleccionada) {
-            alert("Selecciona una ciudad válida.");
+            setErrorRegistro("Selecciona una ciudad válida.");
             return;
         }
 
+        setGuardando(true);
         try {
             // 1. Crear usuario de la empresa
             const datosUsuario = {
@@ -78,11 +85,6 @@ function RegistroEmpresa() {
 
             const usuarioCreado =
                 await registrarUsuario(datosUsuario);
-
-            console.log(
-                "Usuario de empresa creado:",
-                usuarioCreado
-            );
 
             // 2. Obtener el ID del usuario creado
             const idUsuario =
@@ -107,20 +109,27 @@ function RegistroEmpresa() {
                 id_usuario: idUsuario
             };
 
-            const empresaCreada =
-                await registrarEmpresa(datosEmpresa);
-
-            console.log(
-                "Empresa creada:",
-                empresaCreada
+            const respuesta = await iniciarSesion({
+                correo_usuario: correo,
+                contrasena_usuario: contrasena
+            });
+            const token = respuesta.access_token;
+            const payload = JSON.parse(
+                atob(token.split(".")[1])
             );
 
-            alert(
-                "¡Empresa registrada correctamente! Ahora puedes iniciar sesión."
-            );
+            await registrarEmpresa(datosEmpresa, token);
 
-            // 4. Ir al login
-            navigate("/login");
+            localStorage.setItem("token", token);
+            localStorage.setItem("usuarioAutenticado", "true");
+            localStorage.setItem("tipoUsuario", payload.rol);
+            localStorage.setItem("usuario", JSON.stringify({
+                id_usuario: Number(payload.sub),
+                rol: payload.rol,
+                correo_usuario: payload.correo
+            }));
+
+            navigate("/empresa-home");
 
         } catch (error) {
             console.error(
@@ -128,15 +137,12 @@ function RegistroEmpresa() {
                 error
             );
 
-            if (error.response?.data?.detail) {
-                alert(
-                    error.response.data.detail
-                );
-            } else {
-                alert(
-                    "No se pudo registrar la empresa. Verifica los datos e intenta nuevamente."
-                );
-            }
+            setErrorRegistro(
+                error.response?.data?.detail ||
+                "No se pudo registrar la empresa. Verifica los datos e intenta nuevamente."
+            );
+        } finally {
+            setGuardando(false);
         }
     };
 
@@ -397,9 +403,16 @@ function RegistroEmpresa() {
                             <button
                                 type="submit"
                                 className="registro-button"
+                                disabled={guardando}
                             >
-                                Registrar empresa
+                                {guardando ? "Registrando empresa..." : "Registrar empresa"}
                             </button>
+
+                            {errorRegistro && (
+                                <p className="registro-alert" role="alert">
+                                    {errorRegistro}
+                                </p>
+                            )}
 
                         </form>
 

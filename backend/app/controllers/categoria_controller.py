@@ -45,9 +45,16 @@ def crear_categoria(
     db: Session,
     categoria: CategoriaCreate
 ):
+    existente = db.query(Categoria).filter(
+        Categoria.nombre_categoria.ilike(
+            categoria.nombre_categoria.strip()
+        )
+    ).first()
+    if existente:
+        return None
 
     nueva_categoria = Categoria(
-        nombre_categoria=categoria.nombre_categoria,
+        nombre_categoria=categoria.nombre_categoria.strip(),
         descripcion_categoria=categoria.descripcion_categoria
     )
 

@@ -13,5 +13,6 @@ class MuestraCreate(MuestraBase):
 
 class MuestraResponse(MuestraBase):
     id_muestra: int
+    estado_moderacion: str
 
     model_config = ConfigDict(from_attributes=True)

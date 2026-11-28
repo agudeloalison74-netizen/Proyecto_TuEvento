@@ -51,3 +51,9 @@ class Resena(Base):
         ForeignKey("reserva.id_reserva"),
         nullable=False
     )
+
+    estado_moderacion = Column(
+        Text,
+        nullable=False,
+        default="PENDIENTE"
+    )

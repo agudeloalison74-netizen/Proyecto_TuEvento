@@ -15,6 +15,7 @@ class UsuarioCreate(UsuarioBase):
 
 class UsuarioResponse(UsuarioBase):
     id_usuario: int
+    estado: str = "ACTIVA"
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -35,3 +36,7 @@ class UsuarioPerfilUpdate(BaseModel):
         if not value:
             raise ValueError("Este campo no puede estar vacío.")
         return value
+
+
+class UsuarioEstadoUpdate(BaseModel):
+    estado: str = Field(pattern="^(ACTIVA|BLOQUEADA|SUSPENDIDA)$")
