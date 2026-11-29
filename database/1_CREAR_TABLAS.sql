@@ -98,7 +98,12 @@ CREATE TABLE muestra (
     id_servicio INTEGER NOT NULL
         REFERENCES servicio(id_servicio)
         ON DELETE CASCADE ON UPDATE CASCADE,
+    id_evento INTEGER
+        REFERENCES evento(id_evento)
+        ON DELETE SET NULL ON UPDATE CASCADE,
     estado_moderacion VARCHAR(30) NOT NULL DEFAULT 'PENDIENTE',
+    motivo_rechazo TEXT,
+    creado_en TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT ck_muestra_moderacion_estado
         CHECK (estado_moderacion IN ('PENDIENTE', 'APROBADO', 'RECHAZADO'))
 );

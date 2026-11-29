@@ -15,6 +15,21 @@ export const crearResena = async (datosResena) => {
     return response.data;
 };
 
+export const actualizarResena = async (idResena, datosResena) => {
+    const response = await api.put(
+        `/resenas/${idResena}`,
+        datosResena
+    );
+    return response.data;
+};
+
+export const listarResenasPublicas = async (idEmpresa) => {
+    const response = await api.get("/resenas/publicas", {
+        params: { id_empresa: idEmpresa }
+    });
+    return response.data;
+};
+
 export const responderResena = async (idResena, respuestaEmpresa) => {
     const response = await api.put(
         `/resenas/${idResena}/respuesta`,

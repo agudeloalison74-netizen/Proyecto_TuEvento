@@ -145,12 +145,72 @@
     color: #555;
 }
 
-.empresa-public-muestra img {
+.empresa-public-muestra-imagen {
     width: 100%;
     max-height: 230px;
     margin-bottom: 12px;
     border-radius: 8px;
     object-fit: cover;
+}
+
+.empresa-public-muestra-imagen.image-load-error,
+.empresa-public-muestra-imagen.image-loading {
+    display: grid;
+    min-height: 120px;
+    place-items: center;
+    color: #555;
+    background: #f5f5f5;
+    object-fit: contain;
+}
+
+.empresa-public-muestra h3 {
+    margin: 4px 0 8px;
+    font-size: 18px;
+}
+
+.empresa-public-resenas {
+    padding: 28px;
+    border-radius: 18px;
+    background: #fff;
+    box-shadow: 0 15px 40px rgba(0, 0, 0, 0.06);
+}
+
+.empresa-public-resenas h2 {
+    margin-bottom: 20px;
+    color: #30243d;
+    font-weight: 800;
+}
+
+.empresa-public-resena {
+    padding: 16px 0;
+    border-top: 1px solid #eee5f8;
+}
+
+.empresa-public-resena-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.empresa-public-resena h3 {
+    margin: 0;
+    color: #30243d;
+    font-size: 17px;
+}
+
+.empresa-public-resena-heading span {
+    color: #6c2bd9;
+    white-space: nowrap;
+}
+
+.empresa-public-resena p {
+    margin: 9px 0;
+    color: #555;
+}
+
+.empresa-public-resena small {
+    color: #756b80;
 }
 
 
