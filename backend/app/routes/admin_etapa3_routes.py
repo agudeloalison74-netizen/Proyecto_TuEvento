@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import date, datetime, time, timezone
 from io import StringIO
 import csv
 
@@ -8,10 +8,13 @@ from sqlalchemy.orm import Session
 
 from app.config.database import get_db
 from app.models.empresa import Empresa
+from app.models.evento import Evento
+from app.models.categoria import Categoria
 from app.models.muestra import Muestra
 from app.models.pago import Pago
 from app.models.resena import Resena
 from app.models.reserva import Reserva
+from app.models.servicio import Servicio
 from app.models.suscripcion import Suscripcion
 from app.models.usuario import Usuario
 from app.schemas.admin_etapa3_schema import (
@@ -37,12 +40,89 @@ def id_admin(usuario_actual: dict) -> int:
         ) from error
 
 
+@router.get("/eventos")
+def listar_eventos_administracion(
+    q: str | None = None,
+    id_categoria: int | None = None,
+    limit: int = 100,
+    offset: int = 0,
+    db: Session = Depends(get_db),
+    usuario_actual: dict = Depends(get_admin_user)
+):
+    consulta = (
+        db.query(Evento, Empresa.nombre_empresa, Categoria.nombre_categoria)
+        .join(Empresa, Empresa.id_empresa == Evento.id_empresa)
+        .join(Categoria, Categoria.id_categoria == Evento.id_categoria)
+    )
+    if q and q.strip():
+        termino = f"%{q.strip()}%"
+        consulta = consulta.filter(
+            Evento.nombre_evento.ilike(termino)
+            | Evento.descripcion_evento.ilike(termino)
+            | Empresa.nombre_empresa.ilike(termino)
+        )
+    if id_categoria is not None:
+        consulta = consulta.filter(Evento.id_categoria == id_categoria)
+
+    resultados = (
+        consulta.order_by(Evento.id_evento.desc())
+        .offset(max(0, offset))
+        .limit(max(1, min(limit, 200)))
+        .all()
+    )
+    return [
+        {
+            "id_evento": evento.id_evento,
+            "nombre_evento": evento.nombre_evento,
+            "descripcion_evento": evento.descripcion_evento,
+            "id_empresa": evento.id_empresa,
+            "empresa_nombre": nombre_empresa,
+            "id_categoria": evento.id_categoria,
+            "categoria_nombre": nombre_categoria,
+            "estado": "PUBLICADO"
+        }
+        for evento, nombre_empresa, nombre_categoria in resultados
+    ]
+
+
 @router.get("/moderacion/muestras")
 def listar_muestras_moderacion(
     db: Session = Depends(get_db),
     usuario_actual: dict = Depends(get_admin_user)
 ):
-    return db.query(Muestra).all()
+    resultados = (
+        db.query(
+            Muestra,
+            Servicio.nombre_servicio,
+            Empresa.nombre_empresa,
+            Evento.nombre_evento
+        )
+        .join(Servicio, Muestra.id_servicio == Servicio.id_servicio)
+        .join(Empresa, Servicio.id_empresa == Empresa.id_empresa)
+        .outerjoin(Evento, Muestra.id_evento == Evento.id_evento)
+        .order_by(Muestra.creado_en.desc(), Muestra.id_muestra.desc())
+        .all()
+    )
+    return [
+        {
+            "id_muestra": muestra.id_muestra,
+            "descripcion_muestra": muestra.descripcion_muestra,
+            "url": muestra.url,
+            "id_servicio": muestra.id_servicio,
+            "estado_moderacion": muestra.estado_moderacion,
+            "motivo_rechazo": muestra.motivo_rechazo,
+            "creado_en": muestra.creado_en,
+            "servicio_nombre": nombre_servicio,
+            "empresa_nombre": nombre_empresa,
+            "evento_nombre": nombre_evento
+        }
+        for (
+            muestra,
+            nombre_servicio,
+            nombre_empresa,
+            nombre_evento
+        ) in resultados
+    ]
 
 
 @router.patch("/moderacion/muestras/{id_muestra}")
@@ -57,7 +137,14 @@ def moderar_muestra(
     ).first()
     if not muestra:
         raise HTTPException(status_code=404, detail="Muestra no encontrada")
+    motivo = (datos.motivo or "").strip()
+    if datos.estado == "RECHAZADO" and not motivo:
+        raise HTTPException(
+            status_code=422,
+            detail="Indica un motivo para rechazar la fotografía."
+        )
     muestra.estado_moderacion = datos.estado
+    muestra.motivo_rechazo = motivo if datos.estado == "RECHAZADO" else None
     db.commit()
     db.refresh(muestra)
     registrar_auditoria(
@@ -72,7 +159,10 @@ def moderar_muestra(
         "descripcion_muestra": muestra.descripcion_muestra,
         "url": muestra.url,
         "id_servicio": muestra.id_servicio,
-        "estado_moderacion": muestra.estado_moderacion
+        "id_evento": muestra.id_evento,
+        "estado_moderacion": muestra.estado_moderacion,
+        "motivo_rechazo": muestra.motivo_rechazo,
+        "creado_en": muestra.creado_en
     }
 
 
@@ -81,7 +171,40 @@ def listar_resenas_moderacion(
     db: Session = Depends(get_db),
     usuario_actual: dict = Depends(get_admin_user)
 ):
-    return db.query(Resena).all()
+    resultados = (
+        db.query(
+            Resena,
+            Servicio.nombre_servicio,
+            Empresa.nombre_empresa,
+            Usuario.nombre_usuario,
+            Usuario.apellido_usuario
+        )
+        .join(Reserva, Reserva.id_reserva == Resena.id_reserva)
+        .join(Servicio, Servicio.id_servicio == Reserva.id_servicio)
+        .join(Empresa, Empresa.id_empresa == Servicio.id_empresa)
+        .join(Usuario, Usuario.id_usuario == Reserva.id_usuario)
+        .order_by(Resena.fecha_resena.desc(), Resena.id_resena.desc())
+        .all()
+    )
+    return [
+        {
+            "id_resena": resena.id_resena,
+            "descripcion_resena": resena.descripcion_resena,
+            "calificacion": resena.calificacion,
+            "fecha_resena": resena.fecha_resena,
+            "estado_moderacion": resena.estado_moderacion,
+            "servicio_nombre": nombre_servicio,
+            "empresa_nombre": nombre_empresa,
+            "cliente_nombre": f"{nombre_usuario} {apellido_usuario}"
+        }
+        for (
+            resena,
+            nombre_servicio,
+            nombre_empresa,
+            nombre_usuario,
+            apellido_usuario
+        ) in resultados
+    ]
 
 
 @router.patch("/moderacion/resenas/{id_resena}")
@@ -96,6 +219,12 @@ def moderar_resena(
     ).first()
     if not resena:
         raise HTTPException(status_code=404, detail="Reseña no encontrada")
+    motivo = (datos.motivo or "").strip()
+    if datos.estado == "RECHAZADO" and not motivo:
+        raise HTTPException(
+            status_code=422,
+            detail="Indica un motivo para rechazar la reseña."
+        )
     resena.estado_moderacion = datos.estado
     db.commit()
     db.refresh(resena)
@@ -266,20 +395,105 @@ def reembolsar_pago(
 
 @router.get("/estadisticas")
 def obtener_estadisticas(
+    fecha_inicio: date | None = None,
+    fecha_fin: date | None = None,
     db: Session = Depends(get_db),
     usuario_actual: dict = Depends(get_admin_user)
 ):
+    if fecha_inicio and fecha_fin and fecha_inicio > fecha_fin:
+        raise HTTPException(
+            status_code=422,
+            detail="La fecha inicial no puede ser posterior a la fecha final."
+        )
+
+    consulta_reservas = db.query(Reserva)
+    consulta_pagos = db.query(Pago).filter(Pago.estado == "CONFIRMADO")
+    if fecha_inicio:
+        inicio = datetime.combine(fecha_inicio, time.min)
+        consulta_reservas = consulta_reservas.filter(
+            Reserva.fecha_hora >= inicio
+        )
+        consulta_pagos = consulta_pagos.filter(Pago.creado_en >= inicio)
+    if fecha_fin:
+        fin = datetime.combine(fecha_fin, time.max)
+        consulta_reservas = consulta_reservas.filter(
+            Reserva.fecha_hora <= fin
+        )
+        consulta_pagos = consulta_pagos.filter(Pago.creado_en <= fin)
+
     return {
         "usuarios": db.query(Usuario).count(),
         "empresas": db.query(Empresa).count(),
-        "reservas": db.query(Reserva).count(),
-        "pagos_confirmados": db.query(Pago).filter(
-            Pago.estado == "CONFIRMADO"
-        ).count(),
+        "reservas": consulta_reservas.count(),
+        "pagos_confirmados": consulta_pagos.count(),
         "suscripciones_activas": db.query(Suscripcion).filter(
             Suscripcion.estado == "ACTIVA"
-        ).count()
+        ).count(),
+        "fecha_inicio": fecha_inicio,
+        "fecha_fin": fecha_fin
     }
+
+
+@router.get("/reportes/reservas.csv")
+def exportar_reservas(
+    fecha_inicio: date | None = None,
+    fecha_fin: date | None = None,
+    db: Session = Depends(get_db),
+    usuario_actual: dict = Depends(get_admin_user)
+):
+    if fecha_inicio and fecha_fin and fecha_inicio > fecha_fin:
+        raise HTTPException(
+            status_code=422,
+            detail="La fecha inicial no puede ser posterior a la fecha final."
+        )
+
+    consulta = (
+        db.query(Reserva, Servicio, Empresa, Usuario)
+        .join(Servicio, Servicio.id_servicio == Reserva.id_servicio)
+        .join(Empresa, Empresa.id_empresa == Servicio.id_empresa)
+        .join(Usuario, Usuario.id_usuario == Reserva.id_usuario)
+    )
+    if fecha_inicio:
+        consulta = consulta.filter(
+            Reserva.fecha_hora >= datetime.combine(fecha_inicio, time.min)
+        )
+    if fecha_fin:
+        consulta = consulta.filter(
+            Reserva.fecha_hora <= datetime.combine(fecha_fin, time.max)
+        )
+
+    salida = StringIO()
+    escritor = csv.writer(salida)
+    escritor.writerow([
+        "id_reserva",
+        "fecha_hora",
+        "estado",
+        "cliente",
+        "empresa",
+        "servicio",
+        "precio_total"
+    ])
+    for reserva, servicio, empresa, usuario in consulta.order_by(
+        Reserva.fecha_hora.desc()
+    ).all():
+        escritor.writerow([
+            reserva.id_reserva,
+            reserva.fecha_hora.isoformat(),
+            reserva.estado,
+            f"{usuario.nombre_usuario} {usuario.apellido_usuario}",
+            empresa.nombre_empresa,
+            servicio.nombre_servicio,
+            reserva.precio_total
+        ])
+    salida.seek(0)
+    return StreamingResponse(
+        iter([salida.getvalue()]),
+        media_type="text/csv",
+        headers={
+            "Content-Disposition":
+                "attachment; filename=reservas_tuevento.csv"
+        }
+    )
 
 
 @router.get("/reportes/usuarios.csv")

@@ -5,6 +5,7 @@ from app.models.departamento import Departamento
 from app.models.ciudad import Ciudad
 from app.models.empresa import Empresa
 from app.models.notificacion import Notificacion
+from tests.conftest import crear_usuario_empresa_test
 
 
 def crear_cliente_y_headers(client, correo="extra@test.com"):
@@ -34,15 +35,7 @@ def crear_empresa_basica(
     correo="empresa-extra@test.com",
     id_empresa="900-EXTRA"
 ):
-    datos = datos_usuario()
-    datos["correo_usuario"] = correo
-    datos["rol"] = "empresa"
-    registro = client.post(
-        "/api/v1/usuarios/auth/registro",
-        json=datos
-    )
-    assert registro.status_code == 201
-    id_usuario = registro.json()["id_usuario"]
+    id_usuario, headers = crear_usuario_empresa_test(db, correo)
 
     if not db.query(Departamento).filter(
         Departamento.id_departamento == 1
@@ -69,17 +62,7 @@ def crear_empresa_basica(
         id_usuario=id_usuario
     ))
     db.commit()
-    login = client.post(
-        "/api/v1/usuarios/auth/login",
-        json={
-            "correo_usuario": correo,
-            "contrasena_usuario": datos["contrasena_usuario"]
-        }
-    )
-    return (
-        id_usuario,
-        {"Authorization": f"Bearer {login.json()['access_token']}"}
-    )
+    return id_usuario, headers
 
 
 def test_favoritos_mensajes_suscripcion_y_notificaciones(client, db):
@@ -114,6 +97,39 @@ def test_favoritos_mensajes_suscripcion_y_notificaciones(client, db):
         }
     )
     assert mensaje.status_code == 201
+
+    destinatario_incorrecto = client.post(
+        "/api/v1/mensajes/",
+        headers=headers_cliente,
+        json={
+            "id_empresa": "900-EXTRA",
+            "id_destinatario": id_empresa + 999999,
+            "contenido": "No se puede suplantar el destinatario."
+        }
+    )
+    assert destinatario_incorrecto.status_code == 403
+
+    respuesta = client.post(
+        "/api/v1/mensajes/",
+        headers=headers_empresa,
+        json={
+            "id_empresa": "900-EXTRA",
+            "id_destinatario": id_cliente,
+            "contenido": "Claro, con gusto te ayudamos."
+        }
+    )
+    assert respuesta.status_code == 201
+
+    sin_conversacion = client.post(
+        "/api/v1/mensajes/",
+        headers=headers_empresa,
+        json={
+            "id_empresa": "900-EXTRA",
+            "id_destinatario": 999999,
+            "contenido": "Mensaje sin conversación."
+        }
+    )
+    assert sin_conversacion.status_code == 403
 
     mensajes = client.get(
         "/api/v1/mensajes/",

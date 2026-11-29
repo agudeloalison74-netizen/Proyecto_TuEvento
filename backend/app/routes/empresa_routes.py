@@ -6,12 +6,14 @@ from app.config.database import get_db
 from app.utils.security import get_admin_user, get_current_user
 from app.models.ciudad import Ciudad
 from app.models.empresa import Empresa
+from app.models.evento import Evento
 from app.utils.auditoria import registrar_auditoria
 
 from app.controllers.empresa_controller import (
     obtener_empresa,
     obtener_empresa_y_servicios,
     crear_empresa,
+    registrar_empresa_publica,
     actualizar_empresa,
     eliminar_empresa
 )
@@ -21,7 +23,8 @@ from app.schemas.empresa_schema import (
     EmpresaResponse,
     EmpresaServiciosResponse,
     EmpresaUpdate,
-    EmpresaEstadoUpdate
+    EmpresaEstadoUpdate,
+    RegistroEmpresaRequest
 )
 
 
@@ -37,13 +40,30 @@ router = APIRouter(
 )
 def listar_empresas(
     db: Session = Depends(get_db),
+    q: str | None = None,
+    id_ciudad: int | None = None,
+    id_categoria: int | None = None,
     limit: int = 50,
     offset: int = 0
 ):
     limit = max(1, min(limit, 200))
     offset = max(0, offset)
+    consulta = db.query(Empresa)
+    if q and q.strip():
+        termino = f"%{q.strip()}%"
+        consulta = consulta.filter(
+            Empresa.nombre_empresa.ilike(termino)
+            | Empresa.descripcion_empresa.ilike(termino)
+        )
+    if id_ciudad is not None:
+        consulta = consulta.filter(Empresa.id_ciudad == id_ciudad)
+    if id_categoria is not None:
+        consulta = consulta.join(
+            Evento,
+            Evento.id_empresa == Empresa.id_empresa
+        ).filter(Evento.id_categoria == id_categoria).distinct()
     return (
-        db.query(Empresa)
+        consulta
         .offset(offset)
         .limit(limit)
         .all()
@@ -80,6 +100,26 @@ def listar_mis_servicios(
         )
 
     return datos_empresa
+
+
+@router.post(
+    "/registro",
+    response_model=EmpresaResponse,
+    status_code=status.HTTP_201_CREATED
+)
+def registrar_empresa_publica_route(
+    datos: RegistroEmpresaRequest,
+    db: Session = Depends(get_db)
+):
+    empresa, error = registrar_empresa_publica(db, datos)
+    if error:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT
+            if "registrado" in error
+            else status.HTTP_400_BAD_REQUEST,
+            detail=error
+        )
+    return empresa
 
 
 @router.get(

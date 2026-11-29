@@ -491,7 +491,7 @@ def registrar_usuario(
             datos.contrasena_usuario
         ),
 
-        rol=datos.rol
+        rol="cliente"
     )
 
     # -----------------------------------------------------

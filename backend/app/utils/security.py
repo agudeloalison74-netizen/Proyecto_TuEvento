@@ -44,16 +44,16 @@ def verify_password(
     plain_password: str,
     hashed_password: str
 ) -> bool:
-    if hashed_password.startswith("$2"):
-        try:
-            return bcrypt.checkpw(
-                plain_password.encode("utf-8"),
-                hashed_password.encode("utf-8")
-            )
-        except (TypeError, ValueError):
-            return False
+    if not hashed_password.startswith(("$2a$", "$2b$", "$2y$")):
+        return False
 
-    return plain_password == hashed_password
+    try:
+        return bcrypt.checkpw(
+            plain_password.encode("utf-8"),
+            hashed_password.encode("utf-8")
+        )
+    except (TypeError, ValueError):
+        return False
 
 
 def password_needs_rehash(hashed_password: str) -> bool:

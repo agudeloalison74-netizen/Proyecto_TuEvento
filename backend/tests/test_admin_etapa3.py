@@ -1,10 +1,11 @@
 from decimal import Decimal
 
-from tests.conftest import admin_headers
-from tests.test_autenticacion import datos_usuario
+from tests.conftest import admin_headers, crear_usuario_empresa_test
 from app.models.departamento import Departamento
 from app.models.ciudad import Ciudad
+from app.models.categoria import Categoria
 from app.models.empresa import Empresa
+from app.models.evento import Evento
 from app.models.muestra import Muestra
 from app.models.resena import Resena
 from app.models.reserva import Reserva
@@ -12,14 +13,10 @@ from app.models.servicio import Servicio
 
 
 def preparar_empresa_para_etapa3(client, db):
-    datos = datos_usuario()
-    datos["correo_usuario"] = "empresa-etapa3@test.com"
-    datos["rol"] = "empresa"
-    registro = client.post(
-        "/api/v1/usuarios/auth/registro",
-        json=datos
+    id_usuario, _headers = crear_usuario_empresa_test(
+        db,
+        "empresa-etapa3@test.com"
     )
-    id_usuario = registro.json()["id_usuario"]
 
     db.add(Departamento(
         id_departamento=1,
@@ -70,6 +67,10 @@ def test_moderacion_suscripcion_permiso_y_pago(client, db):
         headers=headers
     )
     assert muestras.status_code == 200
+    muestra_listada = muestras.json()[0]
+    assert muestra_listada["empresa_nombre"] == "Empresa Etapa 3"
+    assert muestra_listada["servicio_nombre"] == "Servicio Etapa 3"
+    assert muestra_listada["creado_en"]
 
     moderada = client.patch(
         "/api/v1/admin/moderacion/muestras/1",
@@ -78,6 +79,34 @@ def test_moderacion_suscripcion_permiso_y_pago(client, db):
     )
     assert moderada.status_code == 200
     assert moderada.json()["estado_moderacion"] == "APROBADO"
+
+    rechazo_sin_motivo = client.patch(
+        "/api/v1/admin/moderacion/muestras/1",
+        headers=headers,
+        json={"estado": "RECHAZADO"}
+    )
+    assert rechazo_sin_motivo.status_code == 422
+
+    rechazada = client.patch(
+        "/api/v1/admin/moderacion/muestras/1",
+        headers=headers,
+        json={
+            "estado": "RECHAZADO",
+            "motivo": "La imagen no corresponde al servicio."
+        }
+    )
+    assert rechazada.status_code == 200
+    assert rechazada.json()["motivo_rechazo"] == (
+        "La imagen no corresponde al servicio."
+    )
+
+    aprobada_de_nuevo = client.patch(
+        "/api/v1/admin/moderacion/muestras/1",
+        headers=headers,
+        json={"estado": "APROBADO"}
+    )
+    assert aprobada_de_nuevo.status_code == 200
+    assert aprobada_de_nuevo.json()["motivo_rechazo"] is None
 
     permiso = client.post(
         "/api/v1/permisos/",
@@ -129,10 +158,33 @@ def test_moderacion_suscripcion_permiso_y_pago(client, db):
 
     estadisticas = client.get(
         "/api/v1/admin/estadisticas",
-        headers=headers
+        headers=headers,
+        params={
+            "fecha_inicio": "2026-01-01",
+            "fecha_fin": "2026-12-31"
+        }
     )
     assert estadisticas.status_code == 200
     assert estadisticas.json()["empresas"] >= 1
+    assert estadisticas.json()["fecha_inicio"] == "2026-01-01"
+
+    periodo_invalido = client.get(
+        "/api/v1/admin/estadisticas",
+        headers=headers,
+        params={
+            "fecha_inicio": "2026-12-31",
+            "fecha_fin": "2026-01-01"
+        }
+    )
+    assert periodo_invalido.status_code == 422
+
+    reservas_csv = client.get(
+        "/api/v1/admin/reportes/reservas.csv",
+        headers=headers,
+        params={"fecha_inicio": "2026-01-01"}
+    )
+    assert reservas_csv.status_code == 200
+    assert "id_reserva" in reservas_csv.text
 
     usuarios_csv = client.get(
         "/api/v1/admin/reportes/usuarios.csv",
@@ -140,3 +192,85 @@ def test_moderacion_suscripcion_permiso_y_pago(client, db):
     )
     assert usuarios_csv.status_code == 200
     assert "correo_usuario" in usuarios_csv.text
+
+
+def test_admin_supervisa_y_filtra_eventos_de_portafolio(client, db):
+    preparar_empresa_para_etapa3(client, db)
+    db.add(Categoria(
+        id_categoria=1,
+        nombre_categoria="Matrimonios",
+        descripcion_categoria="Celebraciones"
+    ))
+    db.commit()
+    db.add(Evento(
+        id_evento=1,
+        nombre_evento="Boda en el jardín",
+        descripcion_evento="Decoración floral",
+        id_empresa="900-ETAPA3",
+        id_categoria=1
+    ))
+    db.commit()
+    headers = admin_headers(client)
+
+    no_autorizado = client.get("/api/v1/admin/eventos")
+    assert no_autorizado.status_code == 401
+
+    eventos = client.get(
+        "/api/v1/admin/eventos",
+        headers=headers
+    )
+    assert eventos.status_code == 200
+    assert eventos.json()[0]["nombre_evento"] == "Boda en el jardín"
+    assert eventos.json()[0]["empresa_nombre"] == "Empresa Etapa 3"
+    assert eventos.json()[0]["estado"] == "PUBLICADO"
+
+    filtrados = client.get(
+        "/api/v1/admin/eventos",
+        headers=headers,
+        params={"q": "jardín", "id_categoria": 1}
+    )
+    assert filtrados.status_code == 200
+    assert len(filtrados.json()) == 1
+
+    empresas_filtradas = client.get(
+        "/api/v1/empresas/",
+        params={"q": "Etapa", "id_categoria": 1}
+    )
+    assert empresas_filtradas.status_code == 200
+    assert len(empresas_filtradas.json()) == 1
+
+    no_coincide = client.get(
+        "/api/v1/admin/eventos",
+        headers=headers,
+        params={"q": "sin coincidencia"}
+    )
+    assert no_coincide.status_code == 200
+    assert no_coincide.json() == []
+
+    categoria = client.post(
+        "/api/v1/categorias/",
+        headers=headers,
+        json={
+            "nombre_categoria": "Conferencias",
+            "descripcion_categoria": "Eventos corporativos"
+        }
+    )
+    assert categoria.status_code == 200
+    categoria_id = categoria.json()["id_categoria"]
+
+    actualizada = client.put(
+        f"/api/v1/categorias/{categoria_id}",
+        headers=headers,
+        json={
+            "nombre_categoria": "Congresos",
+            "descripcion_categoria": "Reuniones profesionales"
+        }
+    )
+    assert actualizada.status_code == 200
+    assert actualizada.json()["nombre_categoria"] == "Congresos"
+
+    eliminada = client.delete(
+        f"/api/v1/categorias/{categoria_id}",
+        headers=headers
+    )
+    assert eliminada.status_code == 204

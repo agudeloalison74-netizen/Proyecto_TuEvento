@@ -13,7 +13,9 @@ from app.controllers.resena_controller import (
     obtener_resena,
     obtener_resenas_cliente,
     obtener_resenas_empresa,
+    obtener_resenas_publicas,
     crear_resena,
+    actualizar_resena,
     responder_resena,
     eliminar_resena
 )
@@ -22,8 +24,10 @@ from app.schemas.resena_schema import (
     ResenaCreate,
     ResenaDetalleResponse,
     ResenaResponse,
-    ResenaRespuestaUpdate
+    ResenaRespuestaUpdate,
+    ResenaUpdate
 )
+from app.utils.auditoria import registrar_auditoria
 
 
 router = APIRouter(
@@ -52,6 +56,15 @@ def _id_usuario_actual(usuario_actual: dict) -> int:
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="La sesión no identifica una cuenta válida."
         ) from error
+
+
+@router.get("/publicas", response_model=list[ResenaDetalleResponse])
+def listar_resenas_publicas(
+    id_empresa: str | None = None,
+    id_servicio: int | None = None,
+    db: Session = Depends(get_db)
+):
+    return obtener_resenas_publicas(db, id_empresa, id_servicio)
 
 
 @router.get(
@@ -125,6 +138,24 @@ def registrar_resena(
 
 
 @router.put(
+    "/{id_resena}",
+    response_model=ResenaDetalleResponse
+)
+def editar_resena(
+    id_resena: int,
+    datos: ResenaUpdate,
+    db: Session = Depends(get_db),
+    usuario_actual: dict = Depends(get_cliente_user)
+):
+    return actualizar_resena(
+        db,
+        id_resena,
+        _id_usuario_actual(usuario_actual),
+        datos
+    )
+
+
+@router.put(
     "/{id_resena}/respuesta",
     response_model=ResenaDetalleResponse
 )
@@ -161,3 +192,9 @@ def eliminar_resena_route(
             status_code=404,
             detail="Reseña no encontrada"
         )
+    registrar_auditoria(
+        db,
+        int(usuario_actual["sub"]),
+        "ELIMINAR_RESENA",
+        f"resena/{id_resena}"
+    )
