@@ -274,20 +274,33 @@ está ocupado, Vite mostrará un error en lugar de cambiar silenciosamente a otr
 
 # 🗄️ Base de datos
 
-TuEvento utiliza PostgreSQL como sistema de gestión de base de datos.
+TuEvento usa PostgreSQL. Para instalar el esquema completo vigente en un
+computador nuevo, instala PostgreSQL, inicia el servicio y desde la raiz del
+repositorio crea una base vacia y ejecuta el script:
 
-La base de datos contiene las entidades necesarias para administrar:
+```powershell
+createdb -U postgres tuevento
+psql -U postgres -d tuevento -f database/1_CREAR_TABLAS.sql
+```
 
-Usuarios
-Roles
-Empresas
-Categorías
-Servicios
-Eventos
-Reservas
-Entre otras entidades relacionadas con el sistema.
+También puedes crear la base `tuevento` desde pgAdmin, abrir
+[`database/1_CREAR_TABLAS.sql`](./database/1_CREAR_TABLAS.sql) en el Query Tool
+de esa base y ejecutar el script completo. Este archivo crea el esquema final
+con sus tablas, relaciones, restricciones, indices y disparadores; no ejecutes
+las migraciones históricas en una base recién creada. Las instrucciones y
+precauciones están en [`database/README.md`](./database/README.md).
 
-El Backend utiliza SQLAlchemy para realizar la comunicación entre la aplicación y PostgreSQL.
+Luego crea `backend\.env` (no lo subas a Git) con los datos de conexión:
+
+```env
+DATABASE_URL=postgresql://postgres:TU_PASSWORD@localhost:5432/tuevento
+SECRET_KEY=REEMPLAZA_POR_UNA_CLAVE_ALEATORIA
+```
+
+Genera un `SECRET_KEY` nuevo para cada instalación, por ejemplo con
+`python -c "import secrets; print(secrets.token_urlsafe(48))"`. Si la contraseña
+de PostgreSQL contiene caracteres especiales, codifícala para usarla dentro
+de la URL. No compartas ni publiques el archivo `.env`.
 
 # 🔑 Variables de entorno
 
@@ -319,24 +332,10 @@ En Gmail usa una contraseña de aplicación; no uses ni publiques la contraseña
 normal de la cuenta. Para SMTP con SSL directo, configura `SMTP_USE_SSL=true`,
 `SMTP_USE_TLS=false` y el puerto que indique tu proveedor.
 
-Las reseñas ahora guardan una puntuación de 1 a 5 y una respuesta opcional de la
-empresa; las solicitudes guardan el tipo de evento, la cantidad de asistentes y
-el mensaje del cliente. Si la base de datos ya existía, ejecuta una vez
-`database/7_ACTUALIZAR_RESENAS.sql` y luego
-`database/8_ACTUALIZAR_SOLICITUDES.sql`. Las bases nuevas incluyen esos campos
-al ejecutar `database/1_CREAR_TABLAS.sql`.
-
-La recuperación requiere la tabla siguiente en PostgreSQL. Créala una vez en
-la base de datos del proyecto (las pruebas la crean automáticamente):
-
-```sql
-CREATE TABLE IF NOT EXISTS recuperacion_contrasena (
-    correo_usuario VARCHAR PRIMARY KEY,
-    codigo_hash VARCHAR NOT NULL,
-    expira_en DOUBLE PRECISION NOT NULL,
-    intentos INTEGER NOT NULL DEFAULT 0
-);
-```
+Las bases nuevas creadas con `database/1_CREAR_TABLAS.sql` ya incluyen los
+campos de puntuación y respuesta de reseñas, detalles de solicitudes y
+recuperación de contraseña. Las migraciones históricas se reservan únicamente
+para actualizar bases antiguas.
 
 Los códigos expiran en 10 minutos y se invalidan después de verificarse o de
 cinco intentos fallidos. Se puede solicitar un código nuevo después de un

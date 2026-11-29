@@ -1,52 +1,43 @@
-# Migraciones y pruebas de PostgreSQL
+# Base de datos TuEvento
 
-## Scripts disponibles
+## Instalacion desde cero
 
-- `1_CREAR_TABLAS.sql`: esquema para una base nueva.
-- `2_FUNCIONES_DISPARADORES..sql` y `3_INSERCION DE DATOS.sql`: funciones,
-  disparadores y datos de referencia para entornos de desarrollo.
-- `7_ACTUALIZAR_RESENAS.sql` y `8_ACTUALIZAR_SOLICITUDES.sql`: cambios previos
-  para bases que ya existian.
-- `9_MIGRAR_MODULOS_EXTRA.SQL`: crea tablas de favoritos, mensajes,
-  notificaciones y suscripciones.
-- `10_ETAPA1_SEGURIDAD_INTEGRIDAD.SQL`: agrega estados de cuenta, indices y
-  bitacora de auditoria.
-- `11_ETAPA2_DISPONIBILIDAD_MENSAJERIA.SQL`: agrega datos de disponibilidad y
-  relacion de mensajes con empresas.
-- `12_ETAPA3_ADMIN_SUSCRIPCIONES_PAGOS.SQL`: agrega moderacion, permisos, pagos
-  y campos de suscripcion.
+La fuente vigente del esquema completo es `1_CREAR_TABLAS.sql`. Crea las
+tablas, llaves foraneas, restricciones, indices y disparadores necesarios por
+el backend actual. Incluye los modulos de autenticacion, reservas, mensajes,
+moderacion, permisos, suscripciones, pagos y auditoria.
 
-## Base nueva y base existente
+1. Instala PostgreSQL en el computador y asegúrate de que el servicio esté
+   iniciado.
+2. Crea una base vacía llamada `tuevento` (en pgAdmin o con `createdb`).
+3. Desde la raiz del proyecto, ejecuta el script:
 
-En una base nueva, empieza con `1_CREAR_TABLAS.sql`. Ejecuta los scripts de
-funciones/datos solo si corresponden al entorno y despues revisa las migraciones
-requeridas para el codigo desplegado.
+   ```powershell
+   psql -U postgres -d tuevento -f database/1_CREAR_TABLAS.sql
+   ```
 
-En una base existente, no ejecutes todos los archivos indiscriminadamente.
-Compara el esquema actual con cada `ALTER TABLE` y ejecuta los cambios faltantes
-en orden: scripts historicos aplicables, 9, 10, 11 y 12. Los scripts 9 a 12
-incluyen transacciones y varias sentencias idempotentes, pero eso no sustituye
-un respaldo ni la revision del esquema real.
+   En pgAdmin, abre `1_CREAR_TABLAS.sql` en el Query Tool conectado a `tuevento`
+   y ejecuta el archivo completo.
+4. Crea `backend\.env` a partir del ejemplo de conexión del README principal y
+   configura `DATABASE_URL` y `SECRET_KEY`.
+5. Inicia el backend desde `backend` y comprueba `http://127.0.0.1:8000/api/v1/health`.
 
-Antes de ejecutar una migracion:
+El script crea la estructura vacía; no crea usuarios administradores ni
+registros ficticios. Registra usuarios desde la aplicación o inserta datos
+propios con contraseñas generadas por el backend.
 
-1. Confirma la base y el entorno de destino.
-2. Toma un respaldo PostgreSQL verificable.
-3. Revisa las columnas, constraints e indices que ya existen.
-4. Ejecuta una migracion por vez y valida el resultado antes de continuar.
-5. Conserva el registro de la fecha, script y resultado.
+## Archivos historicos
 
-**No ejecutes `10_ETAPA1_SEGURIDAD_INTEGRIDAD.SQL` sin revisar primero la
-sentencia `ALTER TABLE servicio DROP COLUMN IF EXISTS id_disponibilidad`.**
-Esa sentencia elimina una columna existente y puede borrar datos o romper una
-integracion local. La migracion no se ejecuto durante la Etapa 4; se requiere
-confirmar el impacto y decidir expresamente si se conserva o se elimina esa
-columna antes de aplicarla.
+Los scripts `7_ACTUALIZAR_RESENAS.sql`, `8_ACTUALIZAR_SOLICITUDES.sql` y
+`9_MIGRAR_MODULOS_EXTRA.SQL` a `12_ETAPA3_ADMIN_SUSCRIPCIONES_PAGOS.SQL` son
+migraciones para bases antiguas. **No los ejecutes** después de crear la base
+nueva con `1_CREAR_TABLAS.sql`; las estructuras que agregan ya están incluidas.
 
-La migracion 11 fue reportada como ejecutada manualmente por el usuario durante
-la Etapa 2. Confirma su estado en la base antes de repetirla. La migracion 12
-queda pendiente de aplicacion y validacion en PostgreSQL.
+El script `3_INSERCION DE DATOS.sql` es un conjunto antiguo de datos de prueba:
+no forma parte de la instalación y no debe ejecutarse sobre el esquema vigente.
+No se deben usar sus contraseñas de demostración en una instalación real.
 
-No guardes contrasenas, tokens ni URLs de conexion en scripts, historial de
-comandos o evidencias compartidas. Ejecuta las pruebas automatizadas del
-backend con la base SQLite temporal documentada en el `README.md` principal.
+Para una base ya existente, no ejecutes el script inicial ni todas las
+migraciones a ciegas. Primero toma un respaldo, inspecciona el esquema y aplica
+solo las migraciones que falten. En particular, el script 10 elimina
+`servicio.id_disponibilidad`; confirma el impacto antes de aplicarlo.
