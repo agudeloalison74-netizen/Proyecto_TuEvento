@@ -62,9 +62,21 @@ def _id_usuario_actual(usuario_actual: dict) -> int:
 def listar_resenas_publicas(
     id_empresa: str | None = None,
     id_servicio: int | None = None,
+    calificacion: int | None = None,
+    fecha_desde: str | None = None,
+    fecha_hasta: str | None = None,
+    con_respuesta: bool | None = None,
     db: Session = Depends(get_db)
 ):
-    return obtener_resenas_publicas(db, id_empresa, id_servicio)
+    return obtener_resenas_publicas(
+        db,
+        id_empresa,
+        id_servicio,
+        calificacion,
+        fecha_desde,
+        fecha_hasta,
+        con_respuesta
+    )
 
 
 @router.get(

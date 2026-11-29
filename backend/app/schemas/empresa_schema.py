@@ -39,6 +39,7 @@ class EmpresaUpdate(BaseModel):
 
 class EmpresaResponse(EmpresaBase):
     estado: str = "ACTIVA"
+    aprobada: bool = True
 
     model_config = ConfigDict(
         from_attributes=True

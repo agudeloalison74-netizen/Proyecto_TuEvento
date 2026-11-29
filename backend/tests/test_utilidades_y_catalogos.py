@@ -137,6 +137,110 @@ def test_crear_y_eliminar_departamento_y_ciudad(client):
     ).status_code == 204
 
 
+def test_actualizar_y_validar_catalogos(client):
+    headers = admin_headers(client)
+    departamento = client.post(
+        "/api/v1/departamentos/",
+        headers=headers,
+        json={"nombre_departamento": "Valle QA"}
+    )
+    assert departamento.status_code == 201
+    dep_id = departamento.json()["id_departamento"]
+
+    actualizado = client.put(
+        f"/api/v1/departamentos/{dep_id}",
+        headers=headers,
+        json={"nombre_departamento": "Valle Actualizado"}
+    )
+    assert actualizado.status_code == 200
+    assert actualizado.json()["nombre_departamento"] == "Valle Actualizado"
+
+    duplicado = client.post(
+        "/api/v1/departamentos/",
+        headers=headers,
+        json={"nombre_departamento": "   "}
+    )
+    assert duplicado.status_code == 422
+
+
+def test_auditoria_permisos_y_alertas(client):
+    headers = admin_headers(client)
+    auditoria = client.get(
+        "/api/v1/auditoria/",
+        headers=headers,
+        params={"limit": 10, "offset": 0}
+    )
+    assert auditoria.status_code == 200
+
+    alertas = client.get(
+        "/api/v1/auditoria/alertas",
+        headers=headers
+    )
+    assert alertas.status_code == 200
+
+    permisos = client.get(
+        "/api/v1/permisos/",
+        headers=headers
+    )
+    assert permisos.status_code == 200
+
+    filtrada = client.get(
+        "/api/v1/auditoria/",
+        headers=headers,
+        params={
+            "usuario": "1",
+            "accion": "LOGIN",
+            "desde": "2026-01-01T00:00:00",
+            "hasta": "2026-12-31T23:59:59"
+        }
+    )
+    assert filtrada.status_code == 200
+
+    invalida = client.get(
+        "/api/v1/auditoria/",
+        headers=headers,
+        params={"usuario": "no-es-un-id"}
+    )
+    assert invalida.status_code == 422
+
+
+def test_requerir_permiso_y_filtros_resenas(client):
+    from app.models.permiso import Permiso
+    from app.utils.security import require_permission
+
+    class QueryPermiso:
+        def filter(self, *_args, **_kwargs):
+            return self
+
+        def first(self):
+            return Permiso(
+                rol="cliente",
+                codigo="resenas:leer"
+            )
+
+    class DbPermiso:
+        def query(self, _model):
+            return QueryPermiso()
+
+    dependencia = require_permission("resenas:leer")
+    resultado = dependencia(
+        usuario_actual={"rol": "cliente", "sub": "1"},
+        db=DbPermiso()
+    )
+    assert resultado["rol"] == "cliente"
+
+    respuesta = client.get(
+        "/api/v1/resenas/publicas",
+        params={
+            "calificacion": 5,
+            "fecha_desde": "2026-01-01",
+            "fecha_hasta": "2026-12-31",
+            "con_respuesta": True
+        }
+    )
+    assert respuesta.status_code == 200
+
+
 def test_crud_disponibilidad_y_muestra(
     client,
     db,

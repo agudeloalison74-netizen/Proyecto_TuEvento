@@ -11,6 +11,7 @@ def obtener_eventos(db: Session):
 
     return db.query(Evento).all()
 
+
 def obtener_eventos_empresa(
     db: Session,
     id_empresa: str

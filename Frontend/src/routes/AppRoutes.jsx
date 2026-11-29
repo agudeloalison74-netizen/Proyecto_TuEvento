@@ -171,7 +171,11 @@ function AppRoutes() {
 
                 <Route
                     path="/perfil"
-                    element={<Perfil />}
+                    element={
+                        <RutaConRol rol="cliente">
+                            <Perfil />
+                        </RutaConRol>
+                    }
                 />
 
                 <Route
@@ -244,7 +248,11 @@ function AppRoutes() {
 
                 <Route
                     path="/mi-evento"
-                    element={<MiEvento />}
+                    element={
+                        <RutaConRol rol="cliente">
+                            <MiEvento />
+                        </RutaConRol>
+                    }
                 />
 
 
@@ -253,7 +261,11 @@ function AppRoutes() {
 
                 <Route
                     path="/reserva"
-                    element={<CrearReserva />}
+                    element={
+                        <RutaConRol rol="cliente">
+                            <CrearReserva />
+                        </RutaConRol>
+                    }
                 />
 
 
@@ -262,7 +274,11 @@ function AppRoutes() {
 
                 <Route
                     path="/solicitud-enviada"
-                    element={<SolicitudEnviada />}
+                    element={
+                        <RutaConRol rol="cliente">
+                            <SolicitudEnviada />
+                        </RutaConRol>
+                    }
                 />
 
 
