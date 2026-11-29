@@ -1,5 +1,29 @@
 # Base de datos TuEvento
 
+## Instalación portátil consolidada
+
+Ejecutar los nuevos scripts en orden:
+
+1. `01_esquema.sql`
+2. `02_funciones_disparadores.sql`
+3. `03_datos_iniciales.sql`
+4. `04_datos_demo.sql`
+5. `05_consultas.sql`
+
+Windows:
+
+```powershell
+.\scripts\setup.ps1
+```
+
+Linux/macOS:
+
+```sh
+./scripts/setup.sh
+```
+
+Los scripts históricos siguen disponibles como referencia.
+
 ## Instalacion desde cero
 
 La fuente vigente del esquema completo es `1_CREAR_TABLAS.sql`. Crea las

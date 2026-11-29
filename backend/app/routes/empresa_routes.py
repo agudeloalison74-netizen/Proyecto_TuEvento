@@ -7,6 +7,7 @@ from app.utils.security import get_admin_user, get_current_user
 from app.models.ciudad import Ciudad
 from app.models.empresa import Empresa
 from app.models.evento import Evento
+from app.models.suscripcion import Suscripcion
 from app.utils.auditoria import registrar_auditoria
 
 from app.controllers.empresa_controller import (
@@ -52,6 +53,13 @@ def listar_empresas(
     consulta = consulta.filter(
         Empresa.estado == "ACTIVA",
         Empresa.aprobada.is_(True)
+    )
+    consulta = consulta.outerjoin(
+        Suscripcion,
+        Suscripcion.id_empresa == Empresa.id_empresa
+    ).filter(
+        (Suscripcion.estado.is_(None))
+        | (~Suscripcion.estado.in_(["VENCIDA", "SUSPENDIDA"]))
     )
     if q and q.strip():
         termino = f"%{q.strip()}%"

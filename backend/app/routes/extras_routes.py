@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
@@ -10,6 +10,9 @@ from app.models.mensaje import Mensaje
 from app.models.notificacion import Notificacion
 from app.models.suscripcion import Suscripcion
 from app.models.usuario import Usuario
+from app.models.pago import Pago
+from app.utils.auditoria import registrar_auditoria
+from pydantic import BaseModel, Field
 from app.schemas.extras_schema import (
     FavoritoResponse,
     MensajeCreate,
@@ -21,6 +24,12 @@ from app.utils.security import get_current_user, get_empresa_user
 
 
 router = APIRouter(tags=["Extras"])
+
+
+class PagoEmpresaRequest(BaseModel):
+    monto: float = Field(gt=0)
+    metodo_pago: str = Field(min_length=1)
+    simular_fallo: bool = False
 
 
 def id_usuario_actual(usuario_actual: dict) -> int:
@@ -250,3 +259,78 @@ def consultar_mi_suscripcion(
         db.commit()
         db.refresh(suscripcion)
     return suscripcion
+
+
+@router.post("/suscripciones/pagar")
+def pagar_mi_suscripcion(
+    datos: PagoEmpresaRequest,
+    db: Session = Depends(get_db),
+    usuario_actual: dict = Depends(get_empresa_user)
+):
+    empresa = db.query(Empresa).filter(
+        Empresa.id_usuario == id_usuario_actual(usuario_actual)
+    ).first()
+    if not empresa:
+        raise HTTPException(status_code=404, detail="Empresa no encontrada")
+
+    if datos.simular_fallo:
+        pago = Pago(
+            id_empresa=empresa.id_empresa,
+            monto=datos.monto,
+            estado="RECHAZADO",
+            proveedor=datos.metodo_pago,
+            creado_en=datetime.now(timezone.utc).replace(tzinfo=None)
+        )
+        db.add(pago)
+        db.commit()
+        raise HTTPException(
+            status_code=402,
+            detail="El pago fue rechazado por simulación. Puedes reintentar."
+        )
+
+    pago = Pago(
+        id_empresa=empresa.id_empresa,
+        monto=datos.monto,
+        estado="CONFIRMADO",
+        proveedor=datos.metodo_pago,
+        referencia_externa=f"SIM-{datetime.now().strftime('%Y%m%d%H%M%S')}",
+        creado_en=datetime.now(timezone.utc).replace(tzinfo=None)
+    )
+    suscripcion = db.query(Suscripcion).filter(
+        Suscripcion.id_empresa == empresa.id_empresa
+    ).first()
+    if not suscripcion:
+        suscripcion = Suscripcion(
+            id_empresa=empresa.id_empresa,
+            estado="ACTIVA",
+            fecha_inicio=datetime.now().date(),
+            fecha_vencimiento=datetime.now().date() + timedelta(days=30),
+            precio_mensual=datos.monto
+        )
+        db.add(suscripcion)
+    else:
+        suscripcion.estado = "ACTIVA"
+        suscripcion.fecha_inicio = datetime.now().date()
+        suscripcion.precio_mensual = datos.monto
+        suscripcion.fecha_vencimiento = (
+            datetime.now().date() + timedelta(days=30)
+        )
+    empresa.estado = "ACTIVA"
+    db.add(pago)
+    db.commit()
+    db.refresh(pago)
+    registrar_auditoria(
+        db,
+        id_usuario_actual(usuario_actual),
+        "PAGO_SUSCRIPCION_EMPRESA",
+        f"pago/{pago.id_pago}",
+        datos.metodo_pago
+    )
+    return {
+        "id_pago": pago.id_pago,
+        "id_empresa": pago.id_empresa,
+        "monto": pago.monto,
+        "estado": pago.estado,
+        "metodo_pago": pago.proveedor,
+        "referencia_externa": pago.referencia_externa
+    }

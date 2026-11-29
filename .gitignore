@@ -33,3 +33,4 @@ uploads/
 backups/
 **/backups/
 *.zip
+database-backup-*/

@@ -159,6 +159,46 @@ def test_favoritos_mensajes_suscripcion_y_notificaciones(client, db):
     assert notificaciones.status_code == 200
 
 
+def test_pago_simulado_suscripcion_empresa(client, db):
+    _id_usuario, headers_empresa = crear_empresa_basica(
+        client,
+        db,
+        correo="suscripcion-pago@test.com",
+        id_empresa="900-PAGO"
+    )
+
+    rechazo = client.post(
+        "/api/v1/suscripciones/pagar",
+        headers=headers_empresa,
+        json={
+            "monto": 50000,
+            "metodo_pago": "PSE",
+            "simular_fallo": True
+        }
+    )
+    assert rechazo.status_code == 402
+
+    confirmado = client.post(
+        "/api/v1/suscripciones/pagar",
+        headers=headers_empresa,
+        json={
+            "monto": 50000,
+            "metodo_pago": "PSE",
+            "simular_fallo": False
+        }
+    )
+    assert confirmado.status_code == 200
+    assert confirmado.json()["estado"] == "CONFIRMADO"
+
+    suscripcion = client.get(
+        "/api/v1/suscripciones/mi-suscripcion",
+        headers=headers_empresa
+    )
+    assert suscripcion.status_code == 200
+    assert suscripcion.json()["estado"] == "ACTIVA"
+    assert suscripcion.json()["fecha_vencimiento"]
+
+
 def test_mensajes_y_notificaciones_solo_son_visibles_a_sus_participantes(
     client,
     db
