@@ -10,18 +10,41 @@ from app.models.usuario import Usuario
 
 
 def preparar_datos_empresa(client, db, rol="Cliente"):
-    # Registrar un usuario de prueba
-    usuario = datos_usuario()
-    usuario["rol"] = rol
+    if str(rol).lower() == "empresa":
+        from app.utils.security import hash_password
 
-    respuesta = client.post(
-        "/api/v1/usuarios/auth/registro",
-        json=usuario
-    )
-
-    assert respuesta.status_code == 201
-
-    id_usuario = respuesta.json()["id_usuario"]
+        usuario = datos_usuario()
+        usuario["correo_usuario"] = "laura.qa@test.com"
+        existente = db.query(Usuario).filter(
+            Usuario.correo_usuario == usuario["correo_usuario"]
+        ).first()
+        if existente:
+            existente.rol = "empresa"
+            db.commit()
+            db.refresh(existente)
+        else:
+            existente = Usuario(
+                nombre_usuario=usuario["nombre_usuario"],
+                apellido_usuario=usuario["apellido_usuario"],
+                correo_usuario=usuario["correo_usuario"],
+                telefono_usuario=usuario["telefono_usuario"],
+                contrasena_usuario=hash_password(usuario["contrasena_usuario"]),
+                rol="empresa",
+                estado="ACTIVA"
+            )
+            db.add(existente)
+            db.commit()
+            db.refresh(existente)
+        id_usuario = existente.id_usuario
+    else:
+        usuario = datos_usuario()
+        usuario["rol"] = rol
+        respuesta = client.post(
+            "/api/v1/usuarios/auth/registro",
+            json=usuario
+        )
+        assert respuesta.status_code == 201
+        id_usuario = respuesta.json()["id_usuario"]
 
     # Crear departamento
     departamento = Departamento(

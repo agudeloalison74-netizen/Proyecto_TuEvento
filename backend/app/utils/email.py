@@ -24,7 +24,8 @@ def enviar_correo(
             "Falta configurar el usuario o la contraseña SMTP"
         )
 
-    if not SMTP_FROM:
+    remitente = SMTP_FROM or SMTP_USER
+    if not remitente:
         raise RuntimeError(
             "Falta configurar el correo remitente"
         )
@@ -36,7 +37,7 @@ def enviar_correo(
 
     correo = EmailMessage()
     correo["Subject"] = asunto
-    correo["From"] = SMTP_FROM
+    correo["From"] = remitente
     correo["To"] = destinatario
     correo.set_content(mensaje)
 

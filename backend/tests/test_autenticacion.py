@@ -151,7 +151,7 @@ def test_login_exitoso(client):
     assert payload["apellido_usuario"] == usuario["apellido_usuario"]
 
 
-def test_registro_guarda_bcrypt_y_migra_texto_plano(client, db):
+def test_registro_guarda_bcrypt_y_rechaza_texto_plano_existente(client, db):
     usuario = datos_usuario()
     usuario["correo_usuario"] = "bcrypt@test.com"
 
@@ -177,9 +177,7 @@ def test_registro_guarda_bcrypt_y_migra_texto_plano(client, db):
             "contrasena_usuario": usuario["contrasena_usuario"]
         }
     )
-    assert login.status_code == 200
-    db.refresh(registro)
-    assert registro.contrasena_usuario.startswith("$2")
+    assert login.status_code == 401
 
 
 # CP-AUT-05: Inicio de sesión con credenciales incorrectas
