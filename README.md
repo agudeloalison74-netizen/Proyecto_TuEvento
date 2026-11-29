@@ -290,6 +290,16 @@ con sus tablas, relaciones, restricciones, indices y disparadores; no ejecutes
 las migraciones históricas en una base recién creada. Las instrucciones y
 precauciones están en [`database/README.md`](./database/README.md).
 
+Para preparar una exposición con datos ficticios, ejecuta después y de forma
+opcional:
+
+```powershell
+psql -U postgres -d tuevento -f database/DATOS_DEMO_PRESENTACION.sql
+```
+
+Las cuentas y contraseña de demostración están documentadas en
+[`database/README.md`](./database/README.md). No las uses en producción.
+
 Luego crea `backend\.env` (no lo subas a Git) con los datos de conexión:
 
 ```env

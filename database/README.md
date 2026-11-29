@@ -26,6 +26,30 @@ El script crea la estructura vacía; no crea usuarios administradores ni
 registros ficticios. Registra usuarios desde la aplicación o inserta datos
 propios con contraseñas generadas por el backend.
 
+## Datos para una demostracion
+
+Para poblar una base recién creada con empresas, servicios, disponibilidad,
+reservas, mensajes y otros ejemplos, ejecuta opcionalmente
+`DATOS_DEMO_PRESENTACION.sql` después de `1_CREAR_TABLAS.sql`. El archivo se
+puede ejecutar más de una vez. Desde la raíz del proyecto:
+
+```powershell
+psql -U postgres -d tuevento -f database/DATOS_DEMO_PRESENTACION.sql
+```
+
+O ábrelo en pgAdmin conectado a `tuevento` y ejecuta el archivo. Usa estas
+cuentas ficticias:
+
+- Administrador: `admin.demo@example.com`
+- Cliente: `cliente.demo@example.com`
+- Empresa: `empresa.demo@example.com`
+- Otra empresa: `eventos.demo@example.com`
+- Contraseña para todas: `DemoTuEvento2026!`
+
+Son credenciales públicas de demostración: no las uses en producción. Para
+volver a mostrar la reserva como pendiente, vuelve a ejecutar el archivo de
+datos demo.
+
 ## Archivos historicos
 
 Los scripts `7_ACTUALIZAR_RESENAS.sql`, `8_ACTUALIZAR_SOLICITUDES.sql` y
