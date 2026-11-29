@@ -6,8 +6,7 @@ import "../styles/registro.css";
 import logo from "../assets/img/logo.png";
 
 import {
-    iniciarSesion,
-    registrarUsuario
+    iniciarSesion
 } from "../services/usuarioService";
 import { registrarEmpresa } from "../services/empresaService";
 import api from "../services/api";
@@ -73,32 +72,6 @@ function RegistroEmpresa() {
 
         setGuardando(true);
         try {
-            // 1. Crear usuario de la empresa
-            const datosUsuario = {
-                nombre_usuario: nombreEmpresa,
-                apellido_usuario: "Empresa",
-                correo_usuario: correo,
-                telefono_usuario: contacto,
-                contrasena_usuario: contrasena,
-                rol: "empresa"
-            };
-
-            const usuarioCreado =
-                await registrarUsuario(datosUsuario);
-
-            // 2. Obtener el ID del usuario creado
-            const idUsuario =
-                usuarioCreado?.id_usuario ||
-                usuarioCreado?.usuario?.id_usuario ||
-                usuarioCreado?.user?.id_usuario;
-
-            if (!idUsuario) {
-                throw new Error(
-                    "No se recibió el id_usuario del backend."
-                );
-            }
-
-            // 3. Crear la empresa
             const datosEmpresa = {
                 id_empresa: nit,
                 nombre_empresa: nombreEmpresa,
@@ -106,9 +79,12 @@ function RegistroEmpresa() {
                 contacto_empresa: contacto,
                 direccion_empresa: direccion,
                 id_ciudad: ciudadSeleccionada.id_ciudad,
-                id_usuario: idUsuario
+                correo_usuario: correo,
+                telefono_usuario: contacto,
+                contrasena_usuario: contrasena
             };
 
+            await registrarEmpresa(datosEmpresa);
             const respuesta = await iniciarSesion({
                 correo_usuario: correo,
                 contrasena_usuario: contrasena
@@ -117,8 +93,6 @@ function RegistroEmpresa() {
             const payload = JSON.parse(
                 atob(token.split(".")[1])
             );
-
-            await registrarEmpresa(datosEmpresa, token);
 
             localStorage.setItem("token", token);
             localStorage.setItem("usuarioAutenticado", "true");

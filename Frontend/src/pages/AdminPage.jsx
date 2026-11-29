@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
+import AuthenticatedImage from "../components/AuthenticatedImage";
 import api from "../services/api";
 import { cerrarSesion } from "../services/usuarioService";
 import "../styles/admin.css";
@@ -10,7 +11,12 @@ function AdminPage() {
     const [seccion, setSeccion] = useState("usuarios");
     const [usuarios, setUsuarios] = useState([]);
     const [empresas, setEmpresas] = useState([]);
+    const [filtroEmpresas, setFiltroEmpresas] = useState("");
     const [reservas, setReservas] = useState([]);
+    const [eventosSupervision, setEventosSupervision] = useState([]);
+    const [auditoria, setAuditoria] = useState([]);
+    const [filtroAuditoria, setFiltroAuditoria] = useState("");
+    const [filtroEventos, setFiltroEventos] = useState("");
     const [categorias, setCategorias] = useState([]);
     const [estadisticas, setEstadisticas] = useState(null);
     const [suscripciones, setSuscripciones] = useState([]);
@@ -22,6 +28,11 @@ function AdminPage() {
     const [guardando, setGuardando] = useState(false);
     const [errorEdicion, setErrorEdicion] = useState("");
     const [idAdministrador, setIdAdministrador] = useState(null);
+    const [filtroModeracion, setFiltroModeracion] = useState("TODOS");
+    const [motivosRechazo, setMotivosRechazo] = useState({});
+    const [muestraModerando, setMuestraModerando] = useState(null);
+    const [fechaInicio, setFechaInicio] = useState("");
+    const [fechaFin, setFechaFin] = useState("");
 
     useEffect(() => {
         try {
@@ -41,30 +52,36 @@ function AdminPage() {
                 respuestaUsuarios,
                 respuestaEmpresas,
                 respuestaReservas,
+                respuestaEventos,
                 respuestaCategorias,
                 respuestaEstadisticas,
                 respuestaSuscripciones,
                 respuestaMuestras,
-                respuestaResenas
+                respuestaResenas,
+                respuestaAuditoria
             ] = await Promise.all([
                 api.get("/usuarios/"),
                 api.get("/empresas/"),
                 api.get("/reservas/"),
+                api.get("/admin/eventos"),
                 api.get("/categorias/"),
                 api.get("/admin/estadisticas"),
                 api.get("/admin/suscripciones/"),
                 api.get("/admin/moderacion/muestras"),
-                api.get("/admin/moderacion/resenas")
+                api.get("/admin/moderacion/resenas"),
+                api.get("/auditoria/")
             ]);
 
             setUsuarios(respuestaUsuarios.data);
             setEmpresas(respuestaEmpresas.data);
             setReservas(respuestaReservas.data);
+            setEventosSupervision(respuestaEventos.data);
             setCategorias(respuestaCategorias.data);
             setEstadisticas(respuestaEstadisticas.data);
             setSuscripciones(respuestaSuscripciones.data);
             setMuestrasModeracion(respuestaMuestras.data);
             setResenasModeracion(respuestaResenas.data);
+            setAuditoria(respuestaAuditoria.data);
         } catch (errorCarga) {
             setError(
                 errorCarga.response?.data?.detail ||
@@ -121,6 +138,105 @@ function AdminPage() {
             setError(
                 errorEliminar.response?.data?.detail ||
                 "No se pudo eliminar la empresa."
+            );
+        }
+    };
+
+    const handleEditarEmpresa = async (empresa) => {
+        const nombre = window.prompt("Nombre de la empresa:", empresa.nombre_empresa);
+        if (nombre === null) return;
+        const contacto = window.prompt(
+            "Contacto:",
+            empresa.contacto_empresa || ""
+        );
+        if (contacto === null) return;
+        const descripcion = window.prompt(
+            "Descripción:",
+            empresa.descripcion_empresa || ""
+        );
+        if (descripcion === null) return;
+
+        try {
+            const respuesta = await api.put(
+                `/empresas/${encodeURIComponent(empresa.id_empresa)}`,
+                {
+                    nombre_empresa: nombre,
+                    descripcion_empresa: descripcion || null,
+                    contacto_empresa: contacto || null,
+                    direccion_empresa: empresa.direccion_empresa || null,
+                    id_ciudad: empresa.id_ciudad
+                }
+            );
+            setEmpresas((actuales) =>
+                actuales.map((item) =>
+                    item.id_empresa === empresa.id_empresa
+                        ? respuesta.data
+                        : item
+                )
+            );
+            setError("");
+        } catch (errorActualizar) {
+            setError(
+                errorActualizar.response?.data?.detail ||
+                "No se pudo actualizar la empresa."
+            );
+        }
+    };
+
+    const handleEditarCategoria = async (categoria) => {
+        const nombre = window.prompt(
+            "Nombre de la categoría:",
+            categoria.nombre_categoria
+        );
+        if (nombre === null) return;
+        const descripcion = window.prompt(
+            "Descripción de la categoría:",
+            categoria.descripcion_categoria || ""
+        );
+        if (descripcion === null) return;
+
+        try {
+            const respuesta = await api.put(
+                `/categorias/${categoria.id_categoria}`,
+                {
+                    nombre_categoria: nombre,
+                    descripcion_categoria: descripcion || null
+                }
+            );
+            setCategorias((actuales) =>
+                actuales.map((item) =>
+                    item.id_categoria === categoria.id_categoria
+                        ? respuesta.data
+                        : item
+                )
+            );
+            setError("");
+        } catch (errorActualizar) {
+            setError(
+                errorActualizar.response?.data?.detail ||
+                "No se pudo actualizar la categoría."
+            );
+        }
+    };
+
+    const handleEliminarCategoria = async (categoria) => {
+        if (!window.confirm(
+            `¿Eliminar la categoría ${categoria.nombre_categoria}?`
+        )) {
+            return;
+        }
+        try {
+            await api.delete(`/categorias/${categoria.id_categoria}`);
+            setCategorias((actuales) =>
+                actuales.filter(
+                    (item) => item.id_categoria !== categoria.id_categoria
+                )
+            );
+            setError("");
+        } catch (errorEliminar) {
+            setError(
+                errorEliminar.response?.data?.detail ||
+                "No se pudo eliminar la categoría."
             );
         }
     };
@@ -234,6 +350,170 @@ function AdminPage() {
         }
     };
 
+    const moderarMuestra = async (muestra, estado) => {
+        const motivo = (motivosRechazo[muestra.id_muestra] || "").trim();
+        if (estado === "RECHAZADO" && !motivo) {
+            setError("Escribe el motivo antes de rechazar la fotografía.");
+            return;
+        }
+
+        setMuestraModerando(muestra.id_muestra);
+        setError("");
+        try {
+            const respuesta = await api.patch(
+                `/admin/moderacion/muestras/${muestra.id_muestra}`,
+                { estado, motivo: estado === "RECHAZADO" ? motivo : null }
+            );
+            setMuestrasModeracion((actuales) =>
+                actuales.map((item) =>
+                    item.id_muestra === muestra.id_muestra
+                        ? { ...item, ...respuesta.data }
+                        : item
+                )
+            );
+            setMotivosRechazo((actuales) => {
+                const nuevos = { ...actuales };
+                delete nuevos[muestra.id_muestra];
+                return nuevos;
+            });
+        } catch (errorModeracion) {
+            setError(
+                errorModeracion.response?.data?.detail ||
+                "No se pudo actualizar la moderación de la fotografía."
+            );
+        } finally {
+            setMuestraModerando(null);
+        }
+    };
+
+    const moderarResena = async (resena, estado) => {
+        const motivo = estado === "RECHAZADO"
+            ? window.prompt("Indica el motivo del rechazo:")?.trim()
+            : "";
+        if (estado === "RECHAZADO" && !motivo) {
+            return;
+        }
+        setError("");
+        try {
+            const respuesta = await api.patch(
+                `/admin/moderacion/resenas/${resena.id_resena}`,
+                { estado, motivo: motivo || null }
+            );
+            setResenasModeracion((actuales) =>
+                actuales.map((item) =>
+                    item.id_resena === resena.id_resena
+                        ? { ...item, ...respuesta.data }
+                        : item
+                )
+            );
+        } catch (errorModeracion) {
+            setError(
+                errorModeracion.response?.data?.detail ||
+                "No se pudo actualizar la moderación de la reseña."
+            );
+        }
+    };
+
+    const filtrarEstadisticas = async () => {
+        setError("");
+        try {
+            const respuesta = await api.get("/admin/estadisticas", {
+                params: {
+                    fecha_inicio: fechaInicio || undefined,
+                    fecha_fin: fechaFin || undefined
+                }
+            });
+            setEstadisticas(respuesta.data);
+        } catch (errorFiltro) {
+            setError(
+                errorFiltro.response?.data?.detail ||
+                "No se pudieron actualizar las estadísticas."
+            );
+        }
+    };
+
+    const descargarReporteReservas = async () => {
+        setError("");
+        try {
+            const respuesta = await api.get("/admin/reportes/reservas.csv", {
+                params: {
+                    fecha_inicio: fechaInicio || undefined,
+                    fecha_fin: fechaFin || undefined
+                },
+                responseType: "blob"
+            });
+            const url = window.URL.createObjectURL(
+                new Blob([respuesta.data], { type: "text/csv" })
+            );
+            const enlace = document.createElement("a");
+            enlace.href = url;
+            enlace.download = "reservas_tuevento.csv";
+            document.body.appendChild(enlace);
+            enlace.click();
+            enlace.remove();
+            window.URL.revokeObjectURL(url);
+        } catch (errorDescarga) {
+            setError(
+                errorDescarga.response?.data?.detail ||
+                "No se pudo descargar el reporte de reservas."
+            );
+        }
+    };
+
+    const eliminarResenaModeracion = async (resena) => {
+        if (!window.confirm("¿Eliminar esta reseña de forma permanente?")) {
+            return;
+        }
+        setError("");
+        try {
+            await api.delete(`/resenas/${resena.id_resena}`);
+            setResenasModeracion((actuales) =>
+                actuales.filter((item) => item.id_resena !== resena.id_resena)
+            );
+        } catch (errorEliminar) {
+            setError(
+                errorEliminar.response?.data?.detail ||
+                "No se pudo eliminar la reseña."
+            );
+        }
+    };
+
+    const muestrasFiltradas = muestrasModeracion.filter(
+        (muestra) =>
+            filtroModeracion === "TODOS" ||
+            muestra.estado_moderacion === filtroModeracion
+    );
+    const eventosFiltrados = eventosSupervision.filter((evento) => {
+        const termino = filtroEventos.trim().toLocaleLowerCase();
+        return !termino || [
+            evento.nombre_evento,
+            evento.empresa_nombre,
+            evento.categoria_nombre,
+            evento.descripcion_evento
+        ].some((valor) => valor?.toLocaleLowerCase().includes(termino));
+    });
+    const empresasFiltradas = empresas.filter((empresa) => {
+        const termino = filtroEmpresas.trim().toLocaleLowerCase();
+        return !termino || [
+            empresa.id_empresa,
+            empresa.nombre_empresa,
+            empresa.contacto_empresa
+        ].some((valor) => valor?.toLocaleLowerCase().includes(termino));
+    });
+    const resenasFiltradas = resenasModeracion.filter(
+        (resena) =>
+            filtroModeracion === "TODOS" ||
+            resena.estado_moderacion === filtroModeracion
+    );
+    const auditoriaFiltrada = auditoria.filter((registro) => {
+        const termino = filtroAuditoria.trim().toLocaleLowerCase();
+        return !termino || [
+            registro.accion,
+            registro.recurso,
+            registro.detalle
+        ].some((valor) => valor?.toLocaleLowerCase().includes(termino));
+    });
+
     return (
         <main className="admin-page">
             <header className="admin-header">
@@ -276,7 +556,7 @@ function AdminPage() {
                     <article className="admin-summary-card">
                         <span className="admin-summary-icon"><i className="bi bi-calendar-event"></i></span>
                         <div>
-                            <strong>{reservas.length}</strong>
+                            <strong>{estadisticas?.reservas ?? reservas.length}</strong>
                             <span>Solicitudes registradas</span>
                         </div>
                     </article>
@@ -289,6 +569,31 @@ function AdminPage() {
                             </div>
                         </article>
                     )}
+                </section>
+
+                <section className="admin-report-controls" aria-label="Filtros de estadísticas">
+                    <label>
+                        Desde
+                        <input
+                            type="date"
+                            value={fechaInicio}
+                            onChange={(event) => setFechaInicio(event.target.value)}
+                        />
+                    </label>
+                    <label>
+                        Hasta
+                        <input
+                            type="date"
+                            value={fechaFin}
+                            onChange={(event) => setFechaFin(event.target.value)}
+                        />
+                    </label>
+                    <button type="button" onClick={filtrarEstadisticas}>
+                        Actualizar período
+                    </button>
+                    <button type="button" onClick={descargarReporteReservas}>
+                        Descargar reservas CSV
+                    </button>
                 </section>
 
                 <section className="admin-management">
@@ -368,6 +673,16 @@ function AdminPage() {
                         >
                             <i className="bi bi-shield-check" aria-hidden="true"></i>
                             Moderación
+                        </button>
+                        <button
+                            type="button"
+                            role="tab"
+                            aria-selected={seccion === "auditoria"}
+                            className={seccion === "auditoria" ? "active" : ""}
+                            onClick={() => setSeccion("auditoria")}
+                        >
+                            <i className="bi bi-journal-check" aria-hidden="true"></i>
+                            Auditoría
                         </button>
                     </div>
 
@@ -449,6 +764,16 @@ function AdminPage() {
                                     </tbody>
                                 </table>
                             ) : seccion === "empresas" ? (
+                                <>
+                                <label className="admin-filter">
+                                    Buscar empresa por nombre, NIT o contacto
+                                    <input
+                                        type="search"
+                                        value={filtroEmpresas}
+                                        onChange={(event) => setFiltroEmpresas(event.target.value)}
+                                        placeholder="Buscar empresa"
+                                    />
+                                </label>
                                 <table className="admin-table">
                                     <thead>
                                         <tr>
@@ -460,13 +785,22 @@ function AdminPage() {
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        {empresas.map((empresa) => (
+                                        {empresasFiltradas.map((empresa) => (
                                             <tr key={empresa.id_empresa}>
                                                 <td>{empresa.nombre_empresa}</td>
                                                 <td>{empresa.id_empresa}</td>
                                                 <td>{empresa.contacto_empresa || "Sin contacto"}</td>
                                                 <td>{empresa.estado || "ACTIVA"}</td>
                                                 <td className="admin-actions">
+                                                    <button
+                                                        type="button"
+                                                        className="admin-icon-button edit"
+                                                        aria-label={`Editar ${empresa.nombre_empresa}`}
+                                                        title="Editar empresa"
+                                                        onClick={() => handleEditarEmpresa(empresa)}
+                                                    >
+                                                        <i className="bi bi-pencil-square" aria-hidden="true"></i>
+                                                    </button>
                                                     <button
                                                         type="button"
                                                         className="admin-icon-button"
@@ -494,41 +828,56 @@ function AdminPage() {
                                                 </td>
                                             </tr>
                                         ))}
-                                        {empresas.length === 0 && (
-                                            <tr><td colSpan="4" className="admin-empty">No hay empresas registradas.</td></tr>
+                                        {empresasFiltradas.length === 0 && (
+                                            <tr><td colSpan="5" className="admin-empty">No hay empresas que coincidan con la búsqueda.</td></tr>
                                         )}
                                     </tbody>
                                 </table>
+                                </>
                             ) : seccion === "eventos" ? (
-                                <table className="admin-table">
-                                    <thead>
-                                        <tr>
-                                            <th>Solicitud</th>
-                                            <th>Servicio</th>
-                                            <th>Fecha</th>
-                                            <th>Estado</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {reservas.map((reserva) => (
-                                            <tr key={reserva.id_reserva}>
-                                                <td>#{reserva.id_reserva}</td>
-                                                <td>{reserva.id_servicio}</td>
-                                                <td>{new Date(reserva.fecha_hora).toLocaleString("es-CO")}</td>
-                                                <td><span className="admin-role">{reserva.estado}</span></td>
+                                <>
+                                    <label className="admin-filter">
+                                        Buscar evento, empresa, categoría o descripción
+                                        <input
+                                            type="search"
+                                            value={filtroEventos}
+                                            onChange={(event) => setFiltroEventos(event.target.value)}
+                                            placeholder="Escribe para filtrar"
+                                        />
+                                    </label>
+                                    <table className="admin-table">
+                                        <thead>
+                                            <tr>
+                                                <th>Evento</th>
+                                                <th>Empresa</th>
+                                                <th>Categoría</th>
+                                                <th>Descripción</th>
+                                                <th>Estado</th>
                                             </tr>
-                                        ))}
-                                        {reservas.length === 0 && (
-                                            <tr><td colSpan="4" className="admin-empty">No hay solicitudes registradas.</td></tr>
-                                        )}
-                                    </tbody>
-                                </table>
+                                        </thead>
+                                        <tbody>
+                                            {eventosFiltrados.map((evento) => (
+                                                <tr key={evento.id_evento}>
+                                                    <td>{evento.nombre_evento}</td>
+                                                    <td>{evento.empresa_nombre}</td>
+                                                    <td>{evento.categoria_nombre}</td>
+                                                    <td>{evento.descripcion_evento || "Sin descripción"}</td>
+                                                    <td><span className="admin-role">{evento.estado}</span></td>
+                                                </tr>
+                                            ))}
+                                            {eventosFiltrados.length === 0 && (
+                                                <tr><td colSpan="5" className="admin-empty">No hay eventos que coincidan con la búsqueda.</td></tr>
+                                            )}
+                                        </tbody>
+                                    </table>
+                                </>
                             ) : seccion === "categorias" ? (
                                 <table className="admin-table">
                                     <thead>
                                         <tr>
                                             <th>Categoría</th>
                                             <th>Descripción</th>
+                                            <th>Acciones</th>
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -536,13 +885,72 @@ function AdminPage() {
                                             <tr key={categoria.id_categoria}>
                                                 <td>{categoria.nombre_categoria}</td>
                                                 <td>{categoria.descripcion_categoria || "Sin descripción"}</td>
+                                                <td className="admin-actions">
+                                                    <button
+                                                        type="button"
+                                                        className="admin-icon-button edit"
+                                                        aria-label={`Editar ${categoria.nombre_categoria}`}
+                                                        onClick={() => handleEditarCategoria(categoria)}
+                                                    >
+                                                        <i className="bi bi-pencil-square" aria-hidden="true"></i>
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        className="admin-icon-button delete"
+                                                        aria-label={`Eliminar ${categoria.nombre_categoria}`}
+                                                        onClick={() => handleEliminarCategoria(categoria)}
+                                                    >
+                                                        <i className="bi bi-trash3" aria-hidden="true"></i>
+                                                    </button>
+                                                </td>
                                             </tr>
                                         ))}
                                         {categorias.length === 0 && (
-                                            <tr><td colSpan="2" className="admin-empty">No hay categorías registradas.</td></tr>
+                                            <tr><td colSpan="3" className="admin-empty">No hay categorías registradas.</td></tr>
                                         )}
                                     </tbody>
                                 </table>
+                            ) : seccion === "auditoria" ? (
+                                <>
+                                    <label className="admin-filter">
+                                        Buscar por acción o recurso
+                                        <input
+                                            type="search"
+                                            value={filtroAuditoria}
+                                            onChange={(event) => setFiltroAuditoria(event.target.value)}
+                                            placeholder="Buscar actividad"
+                                        />
+                                    </label>
+                                    <table className="admin-table">
+                                        <thead>
+                                            <tr>
+                                                <th>Fecha</th>
+                                                <th>Administrador</th>
+                                                <th>Acción</th>
+                                                <th>Recurso</th>
+                                                <th>Detalle</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {auditoriaFiltrada.map((registro) => (
+                                                <tr key={registro.id_auditoria}>
+                                                    <td>{new Date(registro.fecha_hora).toLocaleString("es-CO")}</td>
+                                                    <td>{registro.id_administrador}</td>
+                                                    <td>{registro.accion}</td>
+                                                    <td>{registro.recurso}</td>
+                                                    <td>{registro.detalle || "—"}</td>
+                                                </tr>
+                                            ))}
+                                            {auditoriaFiltrada.length === 0 && (
+                                                <tr>
+                                                    <td colSpan="5" className="admin-empty">
+                                                        No hay registros que coincidan con la búsqueda.
+                                                    </td>
+                                                </tr>
+                                            )}
+                                        </tbody>
+                                    </table>
+                                </>
                             ) : seccion === "suscripciones" ? (
                                 <table className="admin-table">
                                     <thead>
@@ -568,34 +976,205 @@ function AdminPage() {
                                     </tbody>
                                 </table>
                             ) : (
-                                <table className="admin-table">
-                                    <thead>
-                                        <tr>
-                                            <th>Contenido</th>
-                                            <th>Estado</th>
-                                            <th>Tipo</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {muestrasModeracion.map((muestra) => (
-                                            <tr key={`muestra-${muestra.id_muestra}`}>
-                                                <td>{muestra.descripcion_muestra || muestra.url || `Muestra #${muestra.id_muestra}`}</td>
-                                                <td>{muestra.estado_moderacion || "PENDIENTE"}</td>
-                                                <td>Muestra</td>
-                                            </tr>
-                                        ))}
-                                        {resenasModeracion.map((resena) => (
-                                            <tr key={`resena-${resena.id_resena}`}>
-                                                <td>{resena.descripcion_resena || `Reseña #${resena.id_resena}`}</td>
-                                                <td>{resena.estado_moderacion || "PENDIENTE"}</td>
-                                                <td>Reseña</td>
-                                            </tr>
-                                        ))}
-                                        {muestrasModeracion.length === 0 && resenasModeracion.length === 0 && (
-                                            <tr><td colSpan="3" className="admin-empty">No hay contenido pendiente de moderación.</td></tr>
+                                <div className="admin-moderation-content">
+                                    <section className="admin-moderation-section">
+                                        <div className="admin-moderation-heading">
+                                            <div>
+                                                <span className="admin-eyebrow">PORTAFOLIO EMPRESARIAL</span>
+                                                <h3>Moderación de fotografías</h3>
+                                            </div>
+                                            <label className="admin-filter">
+                                                Filtrar por estado
+                                                <select
+                                                    value={filtroModeracion}
+                                                    onChange={(event) =>
+                                                        setFiltroModeracion(event.target.value)
+                                                    }
+                                                >
+                                                    <option value="TODOS">Todos</option>
+                                                    <option value="PENDIENTE">Pendientes</option>
+                                                    <option value="APROBADO">Aprobadas</option>
+                                                    <option value="RECHAZADO">Rechazadas</option>
+                                                </select>
+                                            </label>
+                                        </div>
+
+                                        {muestrasFiltradas.length === 0 ? (
+                                            <p className="admin-empty">
+                                                No hay fotografías con este estado.
+                                            </p>
+                                        ) : (
+                                            <div className="admin-moderation-grid">
+                                                {muestrasFiltradas.map((muestra) => (
+                                                    <article
+                                                        className="admin-moderation-card"
+                                                        key={`muestra-${muestra.id_muestra}`}
+                                                    >
+                                                        {muestra.url ? (
+                                                            <AuthenticatedImage
+                                                                className="admin-moderation-image"
+                                                                url={muestra.url}
+                                                                alt="Fotografía enviada para moderación"
+                                                            />
+                                                        ) : (
+                                                            <div className="admin-moderation-image-placeholder">
+                                                                Sin imagen disponible
+                                                            </div>
+                                                        )}
+                                                        <div className="admin-moderation-details">
+                                                            <div className="admin-moderation-title">
+                                                                <h4>
+                                                                    {muestra.servicio_nombre || "Servicio"}
+                                                                    {muestra.evento_nombre && ` · ${muestra.evento_nombre}`}
+                                                                </h4>
+                                                                <span className={`admin-moderation-status ${(
+                                                                    muestra.estado_moderacion || "PENDIENTE"
+                                                                ).toLowerCase()}`}>
+                                                                    {muestra.estado_moderacion || "PENDIENTE"}
+                                                                </span>
+                                                            </div>
+                                                            <p>
+                                                                <strong>Empresa:</strong>{" "}
+                                                                {muestra.empresa_nombre || "No disponible"}
+                                                            </p>
+                                                            <p>
+                                                                <strong>Descripción:</strong>{" "}
+                                                                {muestra.descripcion_muestra || "Sin descripción"}
+                                                            </p>
+                                                            <p>
+                                                                <strong>Fecha:</strong>{" "}
+                                                                {muestra.creado_en
+                                                                    ? new Date(muestra.creado_en).toLocaleString("es-CO")
+                                                                    : "Fecha no disponible"}
+                                                            </p>
+                                                            {muestra.motivo_rechazo && (
+                                                                <p className="admin-rejection-reason">
+                                                                    <strong>Motivo del rechazo:</strong>{" "}
+                                                                    {muestra.motivo_rechazo}
+                                                                </p>
+                                                            )}
+                                                            <label className="admin-rejection-field">
+                                                                Motivo (obligatorio al rechazar)
+                                                                <textarea
+                                                                    value={motivosRechazo[muestra.id_muestra] || ""}
+                                                                    onChange={(event) =>
+                                                                        setMotivosRechazo((actuales) => ({
+                                                                            ...actuales,
+                                                                            [muestra.id_muestra]: event.target.value
+                                                                        }))
+                                                                    }
+                                                                    rows="2"
+                                                                />
+                                                            </label>
+                                                            <div className="admin-moderation-actions">
+                                                                <button
+                                                                    type="button"
+                                                                    className="admin-approve"
+                                                                    disabled={muestraModerando === muestra.id_muestra}
+                                                                    onClick={() => moderarMuestra(muestra, "APROBADO")}
+                                                                >
+                                                                    Aprobar
+                                                                </button>
+                                                                <button
+                                                                    type="button"
+                                                                    className="admin-reject"
+                                                                    disabled={
+                                                                        muestraModerando === muestra.id_muestra ||
+                                                                        !(motivosRechazo[muestra.id_muestra] || "").trim()
+                                                                    }
+                                                                    onClick={() => moderarMuestra(muestra, "RECHAZADO")}
+                                                                >
+                                                                    Rechazar
+                                                                </button>
+                                                            </div>
+                                                        </div>
+                                                    </article>
+                                                ))}
+                                            </div>
                                         )}
-                                    </tbody>
-                                </table>
+                                    </section>
+
+                                    <section className="admin-moderation-section">
+                                        <div className="admin-moderation-heading">
+                                            <div>
+                                                <span className="admin-eyebrow">OPINIONES</span>
+                                                <h3>Estado de reseñas</h3>
+                                            </div>
+                                            <label className="admin-filter">
+                                                Filtrar por estado
+                                                <select
+                                                    value={filtroModeracion}
+                                                    onChange={(event) =>
+                                                        setFiltroModeracion(event.target.value)
+                                                    }
+                                                >
+                                                    <option value="TODOS">Todos</option>
+                                                    <option value="PENDIENTE">Pendientes</option>
+                                                    <option value="APROBADO">Aprobadas</option>
+                                                    <option value="RECHAZADO">Rechazadas</option>
+                                                </select>
+                                            </label>
+                                        </div>
+                                        <table className="admin-table">
+                                            <thead>
+                                                <tr>
+                                                    <th>Empresa y servicio</th>
+                                                    <th>Cliente</th>
+                                                    <th>Reseña</th>
+                                                    <th>Calificación</th>
+                                                    <th>Estado</th>
+                                                    <th>Acciones</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {resenasFiltradas.map((resena) => (
+                                                    <tr key={`resena-${resena.id_resena}`}>
+                                                        <td>
+                                                            <strong>{resena.empresa_nombre}</strong>
+                                                            <br />
+                                                            {resena.servicio_nombre}
+                                                        </td>
+                                                        <td>{resena.cliente_nombre}</td>
+                                                        <td>{resena.descripcion_resena}</td>
+                                                        <td>{resena.calificacion}/5</td>
+                                                        <td>{resena.estado_moderacion || "PENDIENTE"}</td>
+                                                        <td className="admin-actions">
+                                                            <button
+                                                                type="button"
+                                                                className="admin-approve"
+                                                                onClick={() => moderarResena(resena, "APROBADO")}
+                                                            >
+                                                                Aprobar
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                className="admin-reject"
+                                                                onClick={() => moderarResena(resena, "RECHAZADO")}
+                                                            >
+                                                                Rechazar
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                className="admin-icon-button delete"
+                                                                aria-label={`Eliminar reseña ${resena.id_resena}`}
+                                                                onClick={() => eliminarResenaModeracion(resena)}
+                                                            >
+                                                                <i className="bi bi-trash3" aria-hidden="true"></i>
+                                                            </button>
+                                                        </td>
+                                                    </tr>
+                                                ))}
+                                                {resenasFiltradas.length === 0 && (
+                                                    <tr>
+                                                        <td colSpan="6" className="admin-empty">
+                                                            No hay reseñas con este estado.
+                                                        </td>
+                                                    </tr>
+                                                )}
+                                            </tbody>
+                                        </table>
+                                    </section>
+                                </div>
                             )}
                         </div>
                     )}

@@ -2,7 +2,9 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 
+import AuthenticatedImage from "../components/AuthenticatedImage";
 import api from "../services/api";
+import { listarResenasPublicas } from "../services/resenaService";
 import "../styles/empresas.css";
 
 function DetalleEmpresa() {
@@ -12,9 +14,19 @@ function DetalleEmpresa() {
 
     const empresa = location.state?.empresa;
     const idEmpresa = empresa?.id_empresa || empresa?.id;
+    const autenticado =
+        localStorage.getItem("usuarioAutenticado") === "true";
+    let rolActual = "";
+    try {
+        rolActual = JSON.parse(localStorage.getItem("usuario") || "null")
+            ?.rol?.toLowerCase() || "";
+    } catch {
+        rolActual = "";
+    }
     const [eventos, setEventos] = useState([]);
     const [muestras, setMuestras] = useState([]);
     const [categorias, setCategorias] = useState([]);
+    const [resenas, setResenas] = useState([]);
     const [errorPortafolio, setErrorPortafolio] = useState("");
 
     useEffect(() => {
@@ -28,11 +40,13 @@ function DetalleEmpresa() {
                 const [
                     respuestaEventos,
                     respuestaMuestras,
-                    respuestaCategorias
+                    respuestaCategorias,
+                    resenasPublicas
                 ] = await Promise.all([
                     api.get("/eventos/"),
                     api.get("/muestras/"),
-                    api.get("/categorias/")
+                    api.get("/categorias/"),
+                    listarResenasPublicas(idEmpresa)
                 ]);
                 if (!activa) {
                     return;
@@ -53,6 +67,7 @@ function DetalleEmpresa() {
                     )
                 );
                 setCategorias(respuestaCategorias.data);
+                setResenas(resenasPublicas);
             } catch (errorCarga) {
                 if (activa) {
                     setErrorPortafolio(
@@ -118,6 +133,26 @@ function DetalleEmpresa() {
 
     };
 
+    const handleContactar = () => {
+        const usuarioAutenticado =
+            localStorage.getItem("usuarioAutenticado") === "true";
+        let usuario = null;
+        try {
+            usuario = JSON.parse(localStorage.getItem("usuario") || "null");
+        } catch {
+            usuario = null;
+        }
+
+        if (!usuarioAutenticado || usuario?.rol?.toLowerCase() !== "cliente") {
+            navigate("/login");
+            return;
+        }
+
+        navigate(
+            `/cliente/actividad?empresa=${encodeURIComponent(idEmpresa)}`
+        );
+    };
+
     return (
 
         <div className="empresa-detail-page">
@@ -164,6 +199,16 @@ function DetalleEmpresa() {
                                 <p className="empresa-detail-description">
                                     {empresa.descripcion}
                                 </p>
+
+                                {(!autenticado || rolActual === "cliente") && (
+                                    <button
+                                        type="button"
+                                        className="btn btn-outline-primary"
+                                        onClick={handleContactar}
+                                    >
+                                        Contactar empresa
+                                    </button>
+                                )}
 
                                 <hr />
 
@@ -245,17 +290,64 @@ function DetalleEmpresa() {
                                                 key={muestra.id_muestra}
                                             >
                                                 {muestra.url && (
-                                                    <img
-                                                        src={muestra.url}
-                                                        alt={muestra.descripcion_muestra || "Trabajo realizado"}
+                                                    <AuthenticatedImage
+                                                        className="empresa-public-muestra-imagen"
+                                                        url={muestra.url}
+                                                        alt="Fotografía de un trabajo realizado"
                                                     />
                                                 )}
+                                                <h3>
+                                                    {empresa.servicios?.find(
+                                                        (servicio) =>
+                                                            servicio.id_servicio === muestra.id_servicio
+                                                    )?.nombre_servicio || "Servicio"}
+                                                    {muestra.id_evento && (
+                                                        <> · {eventos.find(
+                                                            (evento) =>
+                                                                evento.id_evento === muestra.id_evento
+                                                        )?.nombre_evento || "Evento realizado"}</>
+                                                    )}
+                                                </h3>
                                                 <p>{muestra.descripcion_muestra}</p>
                                             </article>
                                         ))}
                                     </div>
                                     {!errorPortafolio && eventos.length === 0 && muestras.length === 0 && (
                                         <p>Esta empresa aún no ha publicado eventos o trabajos.</p>
+                                    )}
+                                </section>
+
+                                <section className="empresa-public-resenas mt-5">
+                                    <h2>Opiniones de clientes</h2>
+                                    {resenas.length === 0 ? (
+                                        <p>Aún no hay reseñas aprobadas para esta empresa.</p>
+                                    ) : (
+                                        resenas.map((resena) => (
+                                            <article
+                                                className="empresa-public-resena"
+                                                key={resena.id_resena}
+                                            >
+                                                <div className="empresa-public-resena-heading">
+                                                    <h3>{resena.nombre_servicio}</h3>
+                                                    <span aria-label={`${resena.calificacion} de 5 estrellas`}>
+                                                        {"★".repeat(resena.calificacion || 0)}
+                                                        {"☆".repeat(5 - (resena.calificacion || 0))}
+                                                    </span>
+                                                </div>
+                                                <p>{resena.descripcion_resena}</p>
+                                                <small>
+                                                    {resena.nombre_cliente} · {new Date(
+                                                        `${resena.fecha_resena}T00:00:00`
+                                                    ).toLocaleDateString("es-CO")}
+                                                </small>
+                                                {resena.respuesta_empresa && (
+                                                    <p>
+                                                        <strong>Respuesta de la empresa:</strong>{" "}
+                                                        {resena.respuesta_empresa}
+                                                    </p>
+                                                )}
+                                            </article>
+                                        ))
                                     )}
                                 </section>
 

@@ -35,6 +35,7 @@ function App() {
     const navigate = useNavigate();
 
     const [favoritos, setFavoritos] = useState([]);
+    const [errorFavoritos, setErrorFavoritos] = useState("");
 
     useEffect(() => {
         if (localStorage.getItem("usuarioAutenticado") !== "true") {
@@ -48,8 +49,12 @@ function App() {
                     respuesta.data.map((favorito) => favorito.id_empresa)
                 );
             })
-            .catch(() => {
+            .catch((error) => {
                 setFavoritos([]);
+                setErrorFavoritos(
+                    error.response?.data?.detail ||
+                    "No se pudieron cargar tus empresas favoritas."
+                );
             });
     }, []);
 
@@ -121,6 +126,9 @@ function App() {
     // Ciudades que vienen del backend
     const [ciudades, setCiudades] = useState([]);
     const [categorias, setCategorias] = useState([]);
+    const [busquedaEmpresa, setBusquedaEmpresa] = useState("");
+    const [ciudadFiltro, setCiudadFiltro] = useState("");
+    const [categoriaFiltro, setCategoriaFiltro] = useState("");
 
     // Estado de carga
     const [cargandoEmpresas, setCargandoEmpresas] = useState(true);
@@ -166,6 +174,8 @@ function App() {
                 // Obtener servicios
                 const serviciosResponse =
                     await api.get("/servicios/");
+                const eventosResponse =
+                    await api.get("/eventos/");
 
                 setCiudades(
                     ciudadesResponse.data
@@ -224,7 +234,12 @@ function App() {
                                 servicios: serviciosResponse.data.filter(
                                     (servicio) =>
                                         servicio.id_empresa === empresa.id_empresa
-                                )
+                                ),
+                                categorias_evento: eventosResponse.data
+                                    .filter((evento) =>
+                                        evento.id_empresa === empresa.id_empresa
+                                    )
+                                    .map((evento) => evento.id_categoria)
                             };
                         }
                     );
@@ -393,17 +408,38 @@ function App() {
         try {
             if (favoritos.includes(id)) {
                 await api.delete(`/favoritos/${encodeURIComponent(id)}`);
-                setFavoritos(
-                    favoritos.filter((favorito) => favorito !== id)
+                setFavoritos((actuales) =>
+                    actuales.filter((favorito) => favorito !== id)
                 );
             } else {
                 await api.post(`/favoritos/${encodeURIComponent(id)}`);
-                setFavoritos([...favoritos, id]);
+                setFavoritos((actuales) =>
+                    actuales.includes(id) ? actuales : [...actuales, id]
+                );
             }
+            setErrorFavoritos("");
         } catch (error) {
             console.error("No se pudo actualizar el favorito:", error);
+            setErrorFavoritos(
+                error.response?.data?.detail ||
+                "No se pudo actualizar la empresa favorita."
+            );
         }
     };
+
+    const empresasFiltradas = empresas.filter((empresa) => {
+        const termino = busquedaEmpresa.trim().toLocaleLowerCase();
+        const coincideTexto = !termino || [
+            empresa.nombre,
+            empresa.descripcion
+        ].some((valor) => valor?.toLocaleLowerCase().includes(termino));
+        const coincideCiudad =
+            !ciudadFiltro || String(empresa.id_ciudad) === ciudadFiltro;
+        const coincideCategoria =
+            !categoriaFiltro ||
+            empresa.categorias_evento?.includes(Number(categoriaFiltro));
+        return coincideTexto && coincideCiudad && coincideCategoria;
+    });
 
 
     // =========================
@@ -968,6 +1004,66 @@ function App() {
 
                     </div>
 
+                    {errorFavoritos && (
+                        <div className="alert alert-warning mt-3" role="alert">
+                            {errorFavoritos}
+                        </div>
+                    )}
+
+                    <div className="row g-3 mt-3" aria-label="Filtros de empresas">
+                        <div className="col-md-4">
+                            <label className="form-label" htmlFor="buscar-empresa">
+                                Buscar empresa
+                            </label>
+                            <input
+                                id="buscar-empresa"
+                                className="form-control"
+                                type="search"
+                                value={busquedaEmpresa}
+                                onChange={(event) => setBusquedaEmpresa(event.target.value)}
+                                placeholder="Nombre o descripción"
+                            />
+                        </div>
+                        <div className="col-md-4">
+                            <label className="form-label" htmlFor="filtro-ciudad">
+                                Ciudad
+                            </label>
+                            <select
+                                id="filtro-ciudad"
+                                className="form-select"
+                                value={ciudadFiltro}
+                                onChange={(event) => setCiudadFiltro(event.target.value)}
+                            >
+                                <option value="">Todas las ciudades</option>
+                                {ciudades.map((ciudad) => (
+                                    <option key={ciudad.id_ciudad} value={ciudad.id_ciudad}>
+                                        {ciudad.nombre_ciudad}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+                        <div className="col-md-4">
+                            <label className="form-label" htmlFor="filtro-categoria">
+                                Tipo de evento
+                            </label>
+                            <select
+                                id="filtro-categoria"
+                                className="form-select"
+                                value={categoriaFiltro}
+                                onChange={(event) => setCategoriaFiltro(event.target.value)}
+                            >
+                                <option value="">Todos los tipos</option>
+                                {categorias.map((categoria) => (
+                                    <option
+                                        key={categoria.id_categoria}
+                                        value={categoria.id_categoria}
+                                    >
+                                        {categoria.nombre_categoria}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+                    </div>
 
                     {/* CARGANDO */}
 
@@ -1029,11 +1125,11 @@ function App() {
 
                     {!cargandoEmpresas &&
                         !errorEmpresas &&
-                        empresas.length > 0 && (
+                        empresasFiltradas.length > 0 && (
 
                             <div className="row g-4 mt-3">
 
-                                {empresas.map(
+                                {empresasFiltradas.map(
                                     (empresa) => (
 
                                         <div
@@ -1053,7 +1149,11 @@ function App() {
 
 
                                                     <button
+                                                        type="button"
                                                         className="favorite-button"
+                                                        aria-label={favoritos.includes(empresa.id)
+                                                            ? `Quitar ${empresa.nombre} de favoritos`
+                                                            : `Agregar ${empresa.nombre} a favoritos`}
                                                         onClick={() =>
                                                             toggleFavorito(
                                                                 empresa.id
@@ -1141,6 +1241,15 @@ function App() {
 
                             </div>
 
+                        )}
+
+                    {!cargandoEmpresas &&
+                        !errorEmpresas &&
+                        empresas.length > 0 &&
+                        empresasFiltradas.length === 0 && (
+                            <div className="alert alert-info mt-4">
+                                No hay empresas que coincidan con esos filtros.
+                            </div>
                         )}
 
                 </div>

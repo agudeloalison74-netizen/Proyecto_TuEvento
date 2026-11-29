@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
-import api from "../services/api";
+import api, { obtenerTokenSesion } from "../services/api";
 import "../styles/perfil.css";
 
 
@@ -35,7 +35,11 @@ function Perfil() {
             datosSesion = null;
         }
 
-        if (localStorage.getItem("usuarioAutenticado") !== "true" || !datosSesion) {
+        if (
+            localStorage.getItem("usuarioAutenticado") !== "true" ||
+            !datosSesion ||
+            !obtenerTokenSesion()
+        ) {
             navigate("/login", { replace: true });
             return undefined;
         }
@@ -159,11 +163,21 @@ function Perfil() {
             return;
         }
 
+        const token = obtenerTokenSesion();
+        if (!token) {
+            navigate("/login", { replace: true });
+            return;
+        }
+
         setGuardandoContrasena(true);
         try {
             const respuesta = await api.put("/usuarios/me/contrasena", {
                 contrasena_actual: contrasenaActual,
                 contrasena_nueva: contrasenaNueva
+            }, {
+                headers: {
+                    Authorization: `Bearer ${token}`
+                }
             });
             setMensajeContrasena(respuesta.data.mensaje);
             setContrasenaActual("");

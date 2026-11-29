@@ -26,6 +26,18 @@ El script crea la estructura vacía; no crea usuarios administradores ni
 registros ficticios. Registra usuarios desde la aplicación o inserta datos
 propios con contraseñas generadas por el backend.
 
+Si tu base existente ya tiene el campo `muestra.estado_moderacion`, ejecuta una
+sola vez `13_MIGRAR_MUESTRAS_IMAGENES.MODERACION.SQL` en pgAdmin o con `psql`;
+agrega la asociación opcional a un evento, la fecha de envío y el motivo de
+rechazo de las fotografías. No ejecutes esta migración después de crear la base
+desde cero: esos campos ya están incluidos en `1_CREAR_TABLAS.sql`. Para bases
+más antiguas, respalda e inspecciona el esquema antes de decidir qué migraciones
+aplicar.
+
+Las fotografías subidas se guardan en `backend/uploads/muestras` (máximo 5 MB,
+JPG, PNG o WEBP). Esa carpeta no se incluye en Git; conserva una copia de ella
+si necesitas respaldar las imágenes locales.
+
 ## Datos para una demostracion
 
 Para poblar una base recién creada con empresas, servicios, disponibilidad,
@@ -56,6 +68,8 @@ Los scripts `7_ACTUALIZAR_RESENAS.sql`, `8_ACTUALIZAR_SOLICITUDES.sql` y
 `9_MIGRAR_MODULOS_EXTRA.SQL` a `12_ETAPA3_ADMIN_SUSCRIPCIONES_PAGOS.SQL` son
 migraciones para bases antiguas. **No los ejecutes** después de crear la base
 nueva con `1_CREAR_TABLAS.sql`; las estructuras que agregan ya están incluidas.
+La migración 13 se aplica únicamente a bases existentes que aún no tengan los
+campos nuevos de muestras.
 
 El script `3_INSERCION DE DATOS.sql` es un conjunto antiguo de datos de prueba:
 no forma parte de la instalación y no debe ejecutarse sobre el esquema vigente.

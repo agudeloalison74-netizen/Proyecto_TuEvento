@@ -131,6 +131,48 @@
     font-size: 13px;
 }
 
+.admin-report-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 12px;
+    margin: -12px 0 30px;
+    padding: 18px;
+    border: 1px solid #eee5f8;
+    border-radius: 14px;
+    background: #fff;
+}
+
+.admin-report-controls label {
+    display: grid;
+    gap: 6px;
+    color: #62566f;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.admin-report-controls input {
+    min-height: 40px;
+    padding: 8px 10px;
+    border: 1px solid #ddd6e7;
+    border-radius: 8px;
+    color: #30243d;
+    font: inherit;
+}
+
+.admin-report-controls button {
+    min-height: 40px;
+    padding: 8px 13px;
+    border: 1px solid var(--morado-principal);
+    border-radius: 8px;
+    color: #fff;
+    background: var(--morado-principal);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
 .admin-management {
     overflow: hidden;
     border: 1px solid #eee5f8;
@@ -390,6 +432,180 @@
     cursor: wait;
 }
 
+.admin-moderation-content {
+    display: grid;
+    gap: 28px;
+    padding: 22px 26px 26px;
+}
+
+.admin-moderation-section {
+    display: grid;
+    gap: 16px;
+}
+
+.admin-moderation-heading {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 18px;
+}
+
+.admin-moderation-heading h3 {
+    margin: 5px 0 0;
+    font-size: 19px;
+}
+
+.admin-filter,
+.admin-rejection-field {
+    display: grid;
+    gap: 7px;
+    color: #50465b;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.admin-filter select,
+.admin-filter input,
+.admin-rejection-field textarea {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid #ddd6e7;
+    border-radius: 8px;
+    color: #30243d;
+    background: #fff;
+    font: inherit;
+}
+
+.admin-filter select {
+    min-width: 180px;
+}
+
+.admin-filter input {
+    min-width: 260px;
+}
+
+.admin-rejection-field textarea {
+    resize: vertical;
+}
+
+.admin-moderation-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 18px;
+}
+
+.admin-moderation-card {
+    overflow: hidden;
+    border: 1px solid #eee5f8;
+    border-radius: 14px;
+    background: #fff;
+    box-shadow: 0 8px 24px rgba(48, 36, 61, 0.05);
+}
+
+.admin-moderation-image,
+.admin-moderation-image-placeholder {
+    display: grid;
+    width: 100%;
+    height: 210px;
+    place-items: center;
+    color: #756b80;
+    background: #f7f5fb;
+    object-fit: cover;
+}
+
+.admin-moderation-image.image-load-error,
+.admin-moderation-image.image-loading {
+    color: #756b80;
+    object-fit: contain;
+}
+
+.admin-moderation-details {
+    display: grid;
+    gap: 10px;
+    padding: 18px;
+}
+
+.admin-moderation-details p {
+    margin: 0;
+    color: #62566f;
+    font-size: 14px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+.admin-moderation-title {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.admin-moderation-title h4 {
+    margin: 0;
+    font-size: 17px;
+}
+
+.admin-moderation-status {
+    flex: 0 0 auto;
+    padding: 4px 9px;
+    border-radius: 20px;
+    color: #514266;
+    background: #f0e7fc;
+    font-size: 11px;
+    font-weight: 800;
+}
+
+.admin-moderation-status.aprobado {
+    color: #276749;
+    background: #e6f4ea;
+}
+
+.admin-moderation-status.rechazado {
+    color: #b42318;
+    background: #fcebea;
+}
+
+.admin-rejection-reason {
+    padding: 10px;
+    border-radius: 8px;
+    background: #fcebea;
+}
+
+.admin-moderation-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 4px;
+}
+
+.admin-approve,
+.admin-reject {
+    padding: 9px 13px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.admin-approve {
+    color: #fff;
+    background: var(--morado-principal);
+}
+
+.admin-reject {
+    color: #b42318;
+    border-color: #e8b4af;
+    background: #fff;
+}
+
+.admin-approve:disabled,
+.admin-reject:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
 @media (max-width: 640px) {
     .admin-content {
         width: min(100% - 32px, 1180px);
@@ -412,6 +628,15 @@
 
     .admin-tabs {
         padding: 0 12px;
+    }
+
+    .admin-moderation-content {
+        padding: 18px 14px;
+    }
+
+    .admin-moderation-heading {
+        align-items: stretch;
+        flex-direction: column;
     }
 
     .admin-tabs button {
