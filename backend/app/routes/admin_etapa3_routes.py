@@ -1,6 +1,8 @@
 from datetime import date, datetime, time, timezone
-from io import StringIO
+from io import BytesIO, StringIO
 import csv
+
+from openpyxl import Workbook
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
@@ -423,6 +425,9 @@ def obtener_estadisticas(
 
     return {
         "usuarios": db.query(Usuario).count(),
+        "usuarios_activos": db.query(Usuario).filter(
+            Usuario.estado == "ACTIVA"
+        ).count(),
         "empresas": db.query(Empresa).count(),
         "reservas": consulta_reservas.count(),
         "pagos_confirmados": consulta_pagos.count(),
@@ -525,5 +530,105 @@ def exportar_usuarios(
         headers={
             "Content-Disposition":
                 "attachment; filename=usuarios_tuevento.csv"
+        }
+    )
+
+
+def _filtrar_por_fecha(consulta, columna, fecha_inicio, fecha_fin):
+    if fecha_inicio:
+        consulta = consulta.filter(
+            columna >= datetime.combine(fecha_inicio, time.min)
+        )
+    if fecha_fin:
+        consulta = consulta.filter(
+            columna <= datetime.combine(fecha_fin, time.max)
+        )
+    return consulta
+
+
+@router.get("/reportes/{tipo}.{formato}")
+def exportar_reporte(
+    tipo: str,
+    formato: str,
+    fecha_inicio: date | None = None,
+    fecha_fin: date | None = None,
+    db: Session = Depends(get_db),
+    usuario_actual: dict = Depends(get_admin_user)
+):
+    if formato not in {"csv", "xlsx"}:
+        raise HTTPException(status_code=404, detail="Formato no soportado")
+    if tipo not in {"empresas", "suscripciones", "eventos"}:
+        raise HTTPException(status_code=404, detail="Reporte no encontrado")
+    if fecha_inicio and fecha_fin and fecha_inicio > fecha_fin:
+        raise HTTPException(
+            status_code=422,
+            detail="La fecha inicial no puede ser posterior a la fecha final."
+        )
+
+    if tipo == "empresas":
+        filas = db.query(Empresa).all()
+        encabezados = ["id_empresa", "nombre_empresa", "estado", "ciudad", "aprobada"]
+        datos = [
+            [fila.id_empresa, fila.nombre_empresa, fila.estado,
+             fila.id_ciudad, getattr(fila, "aprobada", True)]
+            for fila in filas
+        ]
+    elif tipo == "suscripciones":
+        consulta = db.query(Suscripcion)
+        filas = consulta.all()
+        encabezados = [
+            "id_empresa", "estado", "fecha_inicio",
+            "fecha_vencimiento", "plan", "precio_mensual"
+        ]
+        datos = [
+            [fila.id_empresa, fila.estado, str(fila.fecha_inicio or ""),
+             str(fila.fecha_vencimiento or ""), fila.plan, fila.precio_mensual]
+            for fila in filas
+        ]
+    else:
+        consulta = db.query(Evento)
+        filas = consulta.all()
+        encabezados = [
+            "id_evento", "nombre_evento", "descripcion", "id_empresa", "id_categoria"
+        ]
+        datos = [
+            [fila.id_evento, fila.nombre_evento, fila.descripcion_evento,
+             fila.id_empresa, fila.id_categoria]
+            for fila in filas
+        ]
+
+    if formato == "csv":
+        salida = StringIO()
+        escritor = csv.writer(salida)
+        escritor.writerow(encabezados)
+        escritor.writerows(datos)
+        salida.seek(0)
+        return StreamingResponse(
+            iter([salida.getvalue()]),
+            media_type="text/csv",
+            headers={
+                "Content-Disposition":
+                    f"attachment; filename={tipo}_tuevento.csv"
+            }
+        )
+
+    libro = Workbook()
+    hoja = libro.active
+    hoja.title = tipo
+    hoja.append(encabezados)
+    for fila in datos:
+        hoja.append(fila)
+    contenido = BytesIO()
+    libro.save(contenido)
+    contenido.seek(0)
+    return StreamingResponse(
+        contenido,
+        media_type=(
+            "application/vnd.openxmlformats-officedocument."
+            "spreadsheetml.sheet"
+        ),
+        headers={
+            "Content-Disposition":
+                f"attachment; filename={tipo}_tuevento.xlsx"
         }
     )

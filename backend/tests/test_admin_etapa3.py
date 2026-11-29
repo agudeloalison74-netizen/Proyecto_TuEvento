@@ -194,6 +194,24 @@ def test_moderacion_suscripcion_permiso_y_pago(client, db):
     assert "correo_usuario" in usuarios_csv.text
 
 
+def test_reportes_empresas_suscripciones_y_eventos(client):
+    headers = admin_headers(client)
+    for tipo in ("empresas", "suscripciones", "eventos"):
+        csv_respuesta = client.get(
+            f"/api/v1/admin/reportes/{tipo}.csv",
+            headers=headers
+        )
+        assert csv_respuesta.status_code == 200
+        excel = client.get(
+            f"/api/v1/admin/reportes/{tipo}.xlsx",
+            headers=headers
+        )
+        assert excel.status_code == 200
+        assert excel.headers["content-type"].startswith(
+            "application/vnd.openxmlformats-officedocument"
+        )
+
+
 def test_admin_supervisa_y_filtra_eventos_de_portafolio(client, db):
     preparar_empresa_para_etapa3(client, db)
     db.add(Categoria(

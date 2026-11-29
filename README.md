@@ -1,5 +1,22 @@
 # 🎉 TuEvento
 
+## Instalación rápida
+
+1. Instalar Python 3.14, Node.js 20+, PostgreSQL 16 y Git.
+2. Clonar el repositorio y abrirlo en la raíz.
+3. Windows: ejecutar `.\scripts\setup.ps1`.
+4. Linux/macOS: ejecutar `./scripts/setup.sh`.
+5. Crear la base PostgreSQL `tuevento` o usar Docker Compose.
+6. Configurar el `.env` generado y cambiar cualquier contraseña SMTP.
+7. Ejecutar el backend: `cd backend && py -m uvicorn main:app --reload`.
+8. Ejecutar el frontend: `cd Frontend && npm run dev`.
+9. Ejecutar pruebas: `cd backend && py -m pytest --cov=app`.
+10. Ejecutar calidad: `py -m flake8 backend/app --max-line-length=100`.
+
+Credenciales de demostración: `admin.demo@example.com`, `cliente.demo@example.com`
+y `empresa.demo@example.com`. Contraseña común: `DemoTuEvento2026!`. Son
+credenciales públicas exclusivas para demostración.
+
 TuEvento es una aplicación web para la gestión y reserva de eventos. 
 La plataforma permite conectar a clientes con empresas encargadas de organizar eventos, facilitando la consulta de servicios y la solicitud de reservas.
 

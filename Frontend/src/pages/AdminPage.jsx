@@ -15,6 +15,10 @@ function AdminPage() {
     const [reservas, setReservas] = useState([]);
     const [eventosSupervision, setEventosSupervision] = useState([]);
     const [auditoria, setAuditoria] = useState([]);
+    const [alertasSeguridad, setAlertasSeguridad] = useState([]);
+    const [permisos, setPermisos] = useState([]);
+    const [nuevoPermisoRol, setNuevoPermisoRol] = useState("cliente");
+    const [nuevoPermisoCodigo, setNuevoPermisoCodigo] = useState("");
     const [filtroAuditoria, setFiltroAuditoria] = useState("");
     const [filtroEventos, setFiltroEventos] = useState("");
     const [categorias, setCategorias] = useState([]);
@@ -58,7 +62,9 @@ function AdminPage() {
                 respuestaSuscripciones,
                 respuestaMuestras,
                 respuestaResenas,
-                respuestaAuditoria
+                respuestaAuditoria,
+                respuestaAlertas,
+                respuestaPermisos
             ] = await Promise.all([
                 api.get("/usuarios/"),
                 api.get("/empresas/"),
@@ -69,7 +75,9 @@ function AdminPage() {
                 api.get("/admin/suscripciones/"),
                 api.get("/admin/moderacion/muestras"),
                 api.get("/admin/moderacion/resenas"),
-                api.get("/auditoria/")
+                api.get("/auditoria/"),
+                api.get("/auditoria/alertas"),
+                api.get("/permisos/")
             ]);
 
             setUsuarios(respuestaUsuarios.data);
@@ -82,6 +90,8 @@ function AdminPage() {
             setMuestrasModeracion(respuestaMuestras.data);
             setResenasModeracion(respuestaResenas.data);
             setAuditoria(respuestaAuditoria.data);
+            setAlertasSeguridad(respuestaAlertas.data);
+            setPermisos(respuestaPermisos.data);
         } catch (errorCarga) {
             setError(
                 errorCarga.response?.data?.detail ||
@@ -460,6 +470,72 @@ function AdminPage() {
         }
     };
 
+    const crearPermiso = async () => {
+        if (!nuevoPermisoCodigo.trim()) return;
+        try {
+            await api.post("/permisos/", {
+                rol: nuevoPermisoRol,
+                codigo: nuevoPermisoCodigo.trim()
+            });
+            const respuesta = await api.get("/permisos/");
+            setPermisos(respuesta.data);
+            setNuevoPermisoCodigo("");
+        } catch (errorPermiso) {
+            setError(
+                errorPermiso.response?.data?.detail ||
+                "No se pudo crear el permiso."
+            );
+        }
+    };
+
+    const eliminarPermiso = async (idPermiso) => {
+        try {
+            await api.delete(`/permisos/${idPermiso}`);
+            setPermisos((actual) =>
+                actual.filter((permiso) => permiso.id_permiso !== idPermiso)
+            );
+        } catch (errorPermiso) {
+            setError(
+                errorPermiso.response?.data?.detail ||
+                "No se pudo eliminar el permiso."
+            );
+        }
+    };
+
+    const descargarReporte = async (tipo, formato) => {
+        setError("");
+        try {
+            const respuesta = await api.get(
+                `/admin/reportes/${tipo}.${formato}`,
+                {
+                    params: {
+                        fecha_inicio: fechaInicio || undefined,
+                        fecha_fin: fechaFin || undefined
+                    },
+                    responseType: "blob"
+                }
+            );
+            const tipoContenido = formato === "xlsx"
+                ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                : "text/csv";
+            const url = window.URL.createObjectURL(
+                new Blob([respuesta.data], { type: tipoContenido })
+            );
+            const enlace = document.createElement("a");
+            enlace.href = url;
+            enlace.download = `${tipo}_tuevento.${formato}`;
+            document.body.appendChild(enlace);
+            enlace.click();
+            enlace.remove();
+            window.URL.revokeObjectURL(url);
+        } catch (errorDescarga) {
+            setError(
+                errorDescarga.response?.data?.detail ||
+                `No se pudo descargar el reporte ${tipo}.`
+            );
+        }
+    };
+
     const eliminarResenaModeracion = async (resena) => {
         if (!window.confirm("¿Eliminar esta reseña de forma permanente?")) {
             return;
@@ -561,13 +637,22 @@ function AdminPage() {
                         </div>
                     </article>
                     {estadisticas && (
-                        <article className="admin-summary-card">
-                            <span className="admin-summary-icon"><i className="bi bi-credit-card"></i></span>
-                            <div>
-                                <strong>{estadisticas.suscripciones_activas}</strong>
-                                <span>Suscripciones activas</span>
-                            </div>
-                        </article>
+                        <>
+                            <article className="admin-summary-card">
+                                <span className="admin-summary-icon"><i className="bi bi-person-check"></i></span>
+                                <div>
+                                    <strong>{estadisticas.usuarios_activos}</strong>
+                                    <span>Usuarios activos</span>
+                                </div>
+                            </article>
+                            <article className="admin-summary-card">
+                                <span className="admin-summary-icon"><i className="bi bi-credit-card"></i></span>
+                                <div>
+                                    <strong>{estadisticas.suscripciones_activas}</strong>
+                                    <span>Suscripciones activas</span>
+                                </div>
+                            </article>
+                        </>
                     )}
                 </section>
 
@@ -594,6 +679,22 @@ function AdminPage() {
                     <button type="button" onClick={descargarReporteReservas}>
                         Descargar reservas CSV
                     </button>
+                    {["empresas", "suscripciones", "eventos"].map((tipo) => (
+                        <div key={tipo} className="admin-report-download">
+                            <button
+                                type="button"
+                                onClick={() => descargarReporte(tipo, "csv")}
+                            >
+                                {tipo} CSV
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => descargarReporte(tipo, "xlsx")}
+                            >
+                                {tipo} Excel
+                            </button>
+                        </div>
+                    ))}
                 </section>
 
                 <section className="admin-management">
@@ -683,6 +784,16 @@ function AdminPage() {
                         >
                             <i className="bi bi-journal-check" aria-hidden="true"></i>
                             Auditoría
+                        </button>
+                        <button
+                            type="button"
+                            role="tab"
+                            aria-selected={seccion === "permisos"}
+                            className={seccion === "permisos" ? "active" : ""}
+                            onClick={() => setSeccion("permisos")}
+                        >
+                            <i className="bi bi-key" aria-hidden="true"></i>
+                            Permisos
                         </button>
                     </div>
 
@@ -949,6 +1060,101 @@ function AdminPage() {
                                                 </tr>
                                             )}
                                         </tbody>
+                                    </table>
+                                    <h3>Alertas de seguridad</h3>
+                                    <table className="admin-table">
+                                        <thead>
+                                            <tr>
+                                                <th>Fecha</th>
+                                                <th>Tipo</th>
+                                                <th>Usuario</th>
+                                                <th>Descripción</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {alertasSeguridad.map((alerta) => (
+                                                <tr key={alerta.id_alerta}>
+                                                    <td>{new Date(alerta.fecha_hora).toLocaleString("es-CO")}</td>
+                                                    <td>{alerta.tipo}</td>
+                                                    <td>{alerta.usuario || "—"}</td>
+                                                    <td>{alerta.descripcion}</td>
+                                                </tr>
+                                            ))}
+                                            {alertasSeguridad.length === 0 && (
+                                                <tr>
+                                                    <td colSpan="4" className="admin-empty">
+                                                        No hay alertas registradas.
+                                                    </td>
+                                                </tr>
+                                            )}
+                                        </tbody>
+                                    </table>
+                                </>
+                            ) : seccion === "permisos" ? (
+                                <>
+                                    <div className="admin-filter">
+                                        <label>
+                                            Rol
+                                            <select
+                                                value={nuevoPermisoRol}
+                                                onChange={(evento) =>
+                                                    setNuevoPermisoRol(evento.target.value)
+                                                }
+                                            >
+                                                <option value="cliente">Cliente</option>
+                                                <option value="empresa">Empresa</option>
+                                            </select>
+                                        </label>
+                                        <label>
+                                            Permiso
+                                            <input
+                                                value={nuevoPermisoCodigo}
+                                                onChange={(evento) =>
+                                                    setNuevoPermisoCodigo(evento.target.value)
+                                                }
+                                                placeholder="recurso:accion"
+                                            />
+                                        </label>
+                                        <button type="button" onClick={crearPermiso}>
+                                            Agregar permiso
+                                        </button>
+                                    </div>
+                                    <table className="admin-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Rol</th>
+                                            <th>Permiso</th>
+                                            <th>Acción</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {permisos.map((permiso) => (
+                                            <tr key={permiso.id_permiso}>
+                                                <td><span className="admin-role">{permiso.rol}</span></td>
+                                                <td>{permiso.codigo}</td>
+                                                <td>
+                                                    {permiso.rol !== "administrador" && (
+                                                        <button
+                                                            type="button"
+                                                            className="admin-icon-button delete"
+                                                            onClick={() =>
+                                                                eliminarPermiso(permiso.id_permiso)
+                                                            }
+                                                        >
+                                                            Eliminar
+                                                        </button>
+                                                    )}
+                                                </td>
+                                            </tr>
+                                        ))}
+                                        {permisos.length === 0 && (
+                                            <tr>
+                                                <td colSpan="3" className="admin-empty">
+                                                    No hay permisos configurados.
+                                                </td>
+                                            </tr>
+                                        )}
+                                    </tbody>
                                     </table>
                                 </>
                             ) : seccion === "suscripciones" ? (

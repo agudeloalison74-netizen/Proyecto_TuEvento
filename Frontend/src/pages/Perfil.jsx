@@ -24,6 +24,10 @@ function Perfil() {
     const [contrasenaActual, setContrasenaActual] = useState("");
     const [contrasenaNueva, setContrasenaNueva] = useState("");
     const [confirmacion, setConfirmacion] = useState("");
+    const [metodoPago, setMetodoPago] = useState("Tarjeta");
+    const [pagandoSuscripcion, setPagandoSuscripcion] = useState(false);
+    const [mensajePago, setMensajePago] = useState("");
+    const [errorPago, setErrorPago] = useState("");
 
     useEffect(() => {
         let activa = true;
@@ -190,6 +194,29 @@ function Perfil() {
             );
         } finally {
             setGuardandoContrasena(false);
+        }
+    };
+
+    const pagarSuscripcion = async (simularFallo = false) => {
+        setPagandoSuscripcion(true);
+        setMensajePago("");
+        setErrorPago("");
+        try {
+            await api.post("/suscripciones/pagar", {
+                monto: Number(suscripcion?.precio_mensual || 50000),
+                metodo_pago: metodoPago,
+                simular_fallo: simularFallo
+            });
+            const respuesta = await api.get("/suscripciones/mi-suscripcion");
+            setSuscripcion(respuesta.data);
+            setMensajePago("Pago confirmado. Tu suscripción está activa.");
+        } catch (errorPagoSuscripcion) {
+            setErrorPago(
+                errorPagoSuscripcion.response?.data?.detail ||
+                "No fue posible procesar el pago."
+            );
+        } finally {
+            setPagandoSuscripcion(false);
         }
     };
 
@@ -474,22 +501,60 @@ function Perfil() {
                                         </form>
                                     )}
                                     {suscripcion && (
-                                        <dl className="perfil-company-details">
-                                            <div>
-                                                <dt>Suscripción</dt>
-                                                <dd>{suscripcion.estado}</dd>
-                                            </div>
-                                            {suscripcion.fecha_vencimiento && (
+                                        <>
+                                            <dl className="perfil-company-details">
                                                 <div>
-                                                    <dt>Vencimiento</dt>
-                                                    <dd>
-                                                        {new Date(
-                                                            `${suscripcion.fecha_vencimiento}T00:00:00`
-                                                        ).toLocaleDateString("es-CO")}
-                                                    </dd>
+                                                    <dt>Suscripción</dt>
+                                                    <dd>{suscripcion.estado}</dd>
                                                 </div>
+                                                {suscripcion.fecha_vencimiento && (
+                                                    <div>
+                                                        <dt>Vencimiento</dt>
+                                                        <dd>
+                                                            {new Date(
+                                                                `${suscripcion.fecha_vencimiento}T00:00:00`
+                                                            ).toLocaleDateString("es-CO")}
+                                                        </dd>
+                                                    </div>
+                                                )}
+                                            </dl>
+                                            <label htmlFor="metodo-pago">Método de pago</label>
+                                            <select
+                                                id="metodo-pago"
+                                                value={metodoPago}
+                                                onChange={(evento) => setMetodoPago(evento.target.value)}
+                                            >
+                                                <option>Tarjeta</option>
+                                                <option>PSE</option>
+                                                <option>Transferencia</option>
+                                            </select>
+                                            <div className="perfil-actions">
+                                                <button
+                                                    type="button"
+                                                    className="perfil-primary-button"
+                                                    disabled={pagandoSuscripcion}
+                                                    onClick={() => pagarSuscripcion(false)}
+                                                >
+                                                    {pagandoSuscripcion ? "Procesando..." : "Pagar suscripción"}
+                                                </button>
+                                                {suscripcion.estado !== "ACTIVA" && (
+                                                    <button
+                                                        type="button"
+                                                        className="perfil-secondary-button"
+                                                        disabled={pagandoSuscripcion}
+                                                        onClick={() => pagarSuscripcion(true)}
+                                                    >
+                                                        Simular fallo y reintentar
+                                                    </button>
+                                                )}
+                                            </div>
+                                            {mensajePago && (
+                                                <p className="perfil-success" role="status">{mensajePago}</p>
                                             )}
-                                        </dl>
+                                            {errorPago && (
+                                                <p className="perfil-error" role="alert">{errorPago}</p>
+                                            )}
+                                        </>
                                     )}
                                     <Link className="perfil-text-link" to="/empresa-home">
                                         Administrar mis servicios

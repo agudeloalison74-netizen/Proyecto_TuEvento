@@ -20,3 +20,11 @@
   medición reproducible de la aplicación desplegada.
 - Reconstrucción completa de la base SQL consolidada y setup nuevo: pendiente de
   validación porque no hay PostgreSQL local/configurado en esta sesión.
+
+## Locust
+
+- Se ejecutó una prueba de 50 usuarios sobre SQLite local. No es válida para el
+  objetivo RNF de PostgreSQL: produjo 85 % de fallos y errores 5xx por el motor
+  SQLite. Los CSV generados permanecen en `docs/pruebas/locust-50_*`.
+- La prueba de 100 usuarios no se presentó como aprobada; debe repetirse con
+  PostgreSQL, pool configurado y la aplicación levantada con `DATABASE_URL`.
