@@ -35,6 +35,7 @@ def listar_eventos(
 
     return obtener_eventos(db)
 
+
 @router.get(
     "/mi-empresa",
     response_model=list[EventoResponse]

@@ -98,7 +98,11 @@ def obtener_resenas_empresa(
 def obtener_resenas_publicas(
     db: Session,
     id_empresa: str | None = None,
-    id_servicio: int | None = None
+    id_servicio: int | None = None,
+    calificacion: int | None = None,
+    fecha_desde: str | None = None,
+    fecha_hasta: str | None = None,
+    con_respuesta: bool | None = None
 ) -> list[dict]:
     consulta = _consulta_resenas_detalladas(db).filter(
         Resena.estado_moderacion == "APROBADO"
@@ -107,6 +111,16 @@ def obtener_resenas_publicas(
         consulta = consulta.filter(Empresa.id_empresa == id_empresa)
     if id_servicio is not None:
         consulta = consulta.filter(Servicio.id_servicio == id_servicio)
+    if calificacion is not None:
+        consulta = consulta.filter(Resena.calificacion == calificacion)
+    if fecha_desde:
+        consulta = consulta.filter(Resena.fecha_resena >= fecha_desde)
+    if fecha_hasta:
+        consulta = consulta.filter(Resena.fecha_resena <= fecha_hasta)
+    if con_respuesta is True:
+        consulta = consulta.filter(Resena.respuesta_empresa.isnot(None))
+    elif con_respuesta is False:
+        consulta = consulta.filter(Resena.respuesta_empresa.is_(None))
     filas = consulta.order_by(
         Resena.fecha_resena.desc(),
         Resena.id_resena.desc()

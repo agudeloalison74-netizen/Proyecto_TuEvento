@@ -29,3 +29,15 @@ histórica ya está documentada en `docs/LIMPIEZA.md`.
 | 4. Texto plano | HECHO | `verify_password` solo acepta bcrypt; existe script de migración a costo 12. |
 | 5. Cobertura | HECHO | `pytest --cov=app`: 80 %, 79 pruebas aprobadas. |
 | 6. Respaldos | PARCIAL | Scripts backup/restore creados; restaura temporal pendiente de PostgreSQL local. |
+
+## Fases 3 y 4
+
+- Rutas protegidas por rol y interceptor 401 implementados en el frontend.
+- Validaciones futuras y cantidad positiva agregadas al esquema de reservas.
+- Catálogos: nombres no vacíos, PUT y unicidad implementados.
+- Reseñas: filtros backend por puntuación, servicio, fecha y respuesta.
+- Empresas públicas: filtro por estado activo y aprobación.
+- Permisos: dependencia reusable `require_permission("recurso:accion")` creada.
+- Auditoría: filtros por usuario, acción y rango, además de endpoint de alertas.
+- Suscripciones y pagos ya existían en el panel/admin avanzado y se conservan.
+- Pendiente cierre visual/automatizado de Lighthouse, Locust y reconstrucción PostgreSQL.

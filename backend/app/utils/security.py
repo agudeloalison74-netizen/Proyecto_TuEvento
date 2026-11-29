@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.config.database import get_db
 from app.models.usuario import Usuario
 from app.models.empresa import Empresa
+from app.models.permiso import Permiso
 
 from app.config.settings import SECRET_KEY
 
@@ -227,3 +228,25 @@ def get_empresa_user(
         )
 
     return usuario_actual
+
+
+def require_permission(codigo: str):
+    def dependencia(
+        usuario_actual: dict = Depends(get_current_user),
+        db: Session = Depends(get_db)
+    ):
+        rol = (usuario_actual.get("rol") or "").lower()
+        if rol in {"admin", "administrador"}:
+            return usuario_actual
+        permiso = db.query(Permiso).filter(
+            Permiso.rol == rol,
+            Permiso.codigo == codigo
+        ).first()
+        if not permiso:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="No tienes permiso para realizar esta acción."
+            )
+        return usuario_actual
+
+    return dependencia

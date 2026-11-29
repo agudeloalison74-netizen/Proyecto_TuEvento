@@ -1,4 +1,4 @@
-from sqlalchemy import Column, String, Text, Integer, ForeignKey, DateTime
+from sqlalchemy import Boolean, Column, String, Text, Integer, ForeignKey, DateTime
 
 from app.config.database import Base
 
@@ -54,3 +54,5 @@ class Empresa(Base):
         DateTime,
         nullable=True
     )
+
+    aprobada = Column(Boolean, nullable=False, default=True)

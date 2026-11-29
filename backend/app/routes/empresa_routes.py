@@ -49,6 +49,10 @@ def listar_empresas(
     limit = max(1, min(limit, 200))
     offset = max(0, offset)
     consulta = db.query(Empresa)
+    consulta = consulta.filter(
+        Empresa.estado == "ACTIVA",
+        Empresa.aprobada.is_(True)
+    )
     if q and q.strip():
         termino = f"%{q.strip()}%"
         consulta = consulta.filter(

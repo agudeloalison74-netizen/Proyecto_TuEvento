@@ -43,6 +43,7 @@ from app.models.servicio_reserva import ServicioReserva  # noqa: F401
 from app.models.suscripcion import Suscripcion  # noqa: F401
 from app.models.usuario import Usuario  # noqa: F401
 from app.models.bitacora_auditoria import BitacoraAuditoria  # noqa: F401
+from app.models.alerta_seguridad import AlertaSeguridad  # noqa: F401
 
 
 from app.config.database import engine

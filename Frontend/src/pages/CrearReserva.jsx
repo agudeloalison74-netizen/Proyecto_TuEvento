@@ -172,6 +172,7 @@ function CrearReserva() {
 
                                             <input
                                                 type="date"
+                                                min={new Date().toISOString().split("T")[0]}
                                                 value={fecha}
                                                 onChange={(e) =>
                                                     setFecha(e.target.value)

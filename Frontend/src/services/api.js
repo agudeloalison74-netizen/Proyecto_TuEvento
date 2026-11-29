@@ -31,4 +31,22 @@ api.interceptors.request.use((config) => {
     return config;
 });
 
+api.interceptors.response.use(
+    (response) => response,
+    (error) => {
+        if (error.response?.status === 401) {
+            [
+                "token",
+                "usuario",
+                "usuarioAutenticado",
+                "tipoUsuario",
+                "reservaPendiente",
+                "reservaTemporal"
+            ].forEach((clave) => localStorage.removeItem(clave));
+            window.location.replace("/login");
+        }
+        return Promise.reject(error);
+    }
+);
+
 export default api;
