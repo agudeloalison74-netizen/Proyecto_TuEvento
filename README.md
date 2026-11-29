@@ -5,59 +5,37 @@ La plataforma permite conectar a clientes con empresas encargadas de organizar e
 
 El proyecto está dividido en un Backend desarrollado con FastAPI y un Frontend desarrollado con React y Bootstrap.
 
-# 📁 Estructura del proyecto
+# 📁 Estructura real del proyecto
 
+```text
 Proyecto_TuEvento/
-│
 ├── backend/
-│   │
-│   ├── app/
-│   │   ├── controllers/
-│   │   ├── models/
-│   │   ├── routes/
-│   │   ├── schemas/
-│   │   ├── utils/
-│   │   └── ...
-│   │
-│   ├── venv/
-│   ├── main.py
-│   ├── requirements.txt
-│   └── .env
-│
-├── frontend/
-│   │
-│   ├── public/
-│   │   ├── favicon.svg
-│   │   └── icons.svg
-│   │
+│   ├── app/                 # API FastAPI: config, controllers, models, routes, schemas y utils
+│   ├── tests/               # Pruebas pytest
+│   ├── main.py              # Punto de entrada de la API
+│   └── requirements.txt     # Dependencias Python
+├── Frontend/
+│   ├── public/              # Archivos públicos de Vite
 │   ├── src/
-│   │   ├── assets/
-│   │   │
-│   │   ├── components/
-│   │   │
-│   │   ├── context/
-│   │   │
-│   │   ├── pages/
-│   │   │
-│   │   ├── services/
-│   │   │
-│   │   ├── styles/
-│   │   │
-│   │   ├── App.css
-│   │   ├── App.jsx
-│   │   ├── index.css
-│   │   └── main.jsx
-│   │
-│   ├── .env
-│   ├── .gitignore
-│   ├── eslint.config.js
-│   ├── index.html
+│   │   ├── assets/          # Imágenes y recursos importados
+│   │   ├── components/      # Componentes reutilizables
+│   │   ├── pages/           # Vistas React activas
+│   │   ├── routes/          # Enrutamiento de la aplicación
+│   │   ├── services/        # Cliente HTTP y servicios de API
+│   │   └── styles/          # Estilos CSS
 │   ├── package.json
-│   ├── package-lock.json
-│   ├── README.md
-│   └── vite.config.js
-│
+│   └── package-lock.json
+├── database/                # Esquema, datos y migraciones SQL
+├── docs/                    # Documentación del proyecto y limpieza
+├── .env.example             # Plantilla local del backend, sin credenciales
+├── locustfile.py            # Prueba de carga de endpoints públicos
 └── README.md
+```
+
+Los archivos `.env`, los entornos virtuales, `node_modules`, las cargas locales y
+las salidas de compilación son configuración o artefactos locales: se conservan
+en el equipo cuando se necesitan, pero no se versionan. Las dependencias del
+frontend se instalan desde `Frontend/package-lock.json`.
 
 
 # 💻 Tecnologías utilizadas
@@ -231,6 +209,13 @@ http://127.0.0.1:3001
 
 # ⚙️ Instalación del Backend
 
+Desde la raíz, crea la configuración local a partir de la plantilla y completa
+los valores requeridos. El archivo `.env` no se versiona:
+
+```powershell
+Copy-Item .env.example .env
+```
+
 *Ingresar a la carpeta:*
 
 cd backend
@@ -259,7 +244,13 @@ uvicorn main:app --reload
 
 *Ingresar a la carpeta:*
 
-cd frontend
+cd Frontend
+
+*Crear la configuración local de Vite:*
+
+```powershell
+Copy-Item .env.example .env
+```
 
 *Instalar las dependencias:*
 
@@ -289,6 +280,12 @@ de esa base y ejecutar el script completo. Este archivo crea el esquema final
 con sus tablas, relaciones, restricciones, indices y disparadores; no ejecutes
 las migraciones históricas en una base recién creada. Las instrucciones y
 precauciones están en [`database/README.md`](./database/README.md).
+Si ya tienes una base que ya incluye `muestra.estado_moderacion`, aplica una vez
+[`database/13_MIGRAR_MUESTRAS_IMAGENES.MODERACION.SQL`](./database/13_MIGRAR_MUESTRAS_IMAGENES.MODERACION.SQL)
+para agregar los campos de fecha y motivo de rechazo; no es necesaria en una
+instalación nueva. También agrega el vínculo opcional de una foto con un evento
+realizado. Para bases más antiguas, revisa primero el esquema y el respaldo
+antes de ejecutar migraciones.
 
 Para preparar una exposición con datos ficticios, ejecuta después y de forma
 opcional:
@@ -300,47 +297,33 @@ psql -U postgres -d tuevento -f database/DATOS_DEMO_PRESENTACION.sql
 Las cuentas y contraseña de demostración están documentadas en
 [`database/README.md`](./database/README.md). No las uses en producción.
 
-Luego crea `backend\.env` (no lo subas a Git) con los datos de conexión:
+Completa `.env` en la raíz (no lo subas a Git) con los datos de conexión.
+La plantilla está en [`.env.example`](./.env.example):
 
 ```env
-DATABASE_URL=postgresql://postgres:TU_PASSWORD@localhost:5432/tuevento
-SECRET_KEY=REEMPLAZA_POR_UNA_CLAVE_ALEATORIA
+DATABASE_URL=postgresql://USUARIO:CONTRASENA@localhost:5432/tuevento
+SECRET_KEY=
 ```
 
-Genera un `SECRET_KEY` nuevo para cada instalación, por ejemplo con
-`python -c "import secrets; print(secrets.token_urlsafe(48))"`. Si la contraseña
+Genera un `SECRET_KEY` hexadecimal nuevo para cada instalación con
+`python -c "import secrets; print(secrets.token_hex(32))"`. No publiques el
+resultado. Si la contraseña
 de PostgreSQL contiene caracteres especiales, codifícala para usarla dentro
 de la URL. No compartas ni publiques el archivo `.env`.
 
 # 🔑 Variables de entorno
 
-Las variables sensibles no deben almacenarse directamente en el código fuente.
+Las variables sensibles se guardan únicamente en los archivos `.env` locales,
+ignorados por Git. Usa [`.env.example`](./.env.example) como plantilla del
+backend y [`Frontend/.env.example`](./Frontend/.env.example) para Vite.
 
-Backend
+Para habilitar la recuperación de contraseña, configura SMTP en el `.env` local
+del backend. En Gmail usa una contraseña de aplicación; no uses la contraseña
+normal de la cuenta.
 
-El archivo .env contiene las variables necesarias para la conexión con la base de datos y la configuración de seguridad.
-
-Ejemplo:
-
-DATABASE_URL=tu_url_de_conexion
-SECRET_KEY=tu_clave_secreta
-
-Para habilitar la recuperación de contraseña, configura también el servidor SMTP
-del correo desde el que se enviarán los códigos y las contraseñas temporales:
-
-```env
-SMTP_HOST=smtp.gmail.com
-SMTP_PORT=587
-SMTP_USER=tu-correo@gmail.com
-SMTP_PASSWORD=tu-clave-de-aplicacion
-SMTP_FROM=tu-correo@gmail.com
-SMTP_USE_TLS=true
-SMTP_USE_SSL=false
-```
-
-En Gmail usa una contraseña de aplicación; no uses ni publiques la contraseña
-normal de la cuenta. Para SMTP con SSL directo, configura `SMTP_USE_SSL=true`,
-`SMTP_USE_TLS=false` y el puerto que indique tu proveedor.
+Para SMTP con SSL directo, configura `SMTP_USE_SSL=true`,
+`SMTP_USE_TLS=false` y el puerto que indique tu proveedor. No publiques los
+valores ni copies credenciales reales a los archivos `.env.example`.
 
 Las bases nuevas creadas con `database/1_CREAR_TABLAS.sql` ya incluyen los
 campos de puntuación y respuesta de reseñas, detalles de solicitudes y
@@ -352,11 +335,8 @@ cinco intentos fallidos. Se puede solicitar un código nuevo después de un
 minuto.
 Frontend
 
-El frontend puede utilizar un archivo .env para almacenar la URL del Backend.
-
-Ejemplo:
-
-VITE_API_URL=http://127.0.0.1:8000
+La plantilla [`Frontend/.env.example`](./Frontend/.env.example) contiene la URL
+local de la API. Cópiala como `Frontend/.env` y no publiques ese archivo.
 🌳 Organización de ramas
 
 El proyecto se maneja utilizando ramas independientes para cada parte del sistema.
@@ -364,10 +344,10 @@ El proyecto se maneja utilizando ramas independientes para cada parte del sistem
 Ejemplo:
 
 main
-│
-├── Backend
-├── database│
-└── frontend
+├── backend/
+├── Frontend/
+├── database/
+└── docs/
 
 También se pueden crear ramas específicas para funcionalidades:
 
