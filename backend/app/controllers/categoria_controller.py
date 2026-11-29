@@ -67,6 +67,29 @@ def crear_categoria(
     return nueva_categoria
 
 
+def actualizar_categoria(
+    db: Session,
+    id_categoria: int,
+    datos: CategoriaCreate
+):
+    categoria = obtener_categoria(db, id_categoria)
+    if not categoria:
+        return None, "Categoría no encontrada"
+
+    existente = db.query(Categoria).filter(
+        Categoria.nombre_categoria.ilike(datos.nombre_categoria),
+        Categoria.id_categoria != id_categoria
+    ).first()
+    if existente:
+        return None, "La categoría ya existe"
+
+    categoria.nombre_categoria = datos.nombre_categoria
+    categoria.descripcion_categoria = datos.descripcion_categoria
+    db.commit()
+    db.refresh(categoria)
+    return categoria, None
+
+
 # =========================================================
 # ELIMINAR CATEGORÍA
 # =========================================================

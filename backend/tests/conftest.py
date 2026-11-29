@@ -1,26 +1,18 @@
-from main import app
-from app.config.database import Base, get_db
-
-
 import os
 
-# Variables temporales para las pruebas
 os.environ["DATABASE_URL"] = "sqlite://"
-os.environ["SECRET_KEY"] = "clave_temporal_para_pruebas"
+os.environ["SECRET_KEY"] = "test-secret-key-for-unit-tests-only-32-bytes"
 
 import pytest
-
+from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from fastapi.testclient import TestClient
-
 from main import app
 from app.config.database import Base, get_db
 
 
-# Base de datos temporal SQLite
 engine_test = create_engine(
     "sqlite://",
     connect_args={"check_same_thread": False},
@@ -34,40 +26,77 @@ TestingSessionLocal = sessionmaker(
 )
 
 
-def admin_headers(client):
-    usuario = {
-        "nombre_usuario": "Admin",
-        "apellido_usuario": "Prueba",
-        "correo_usuario": "admin@test.com",
-        "telefono_usuario": "3001234567",
-        "contrasena_usuario": "Admin#2026",
-        "rol": "Administrador"
-    }
-    registro = client.post(
-        "/api/v1/usuarios/auth/registro",
-        json=usuario
-    )
-    assert registro.status_code == 201
+def admin_headers(_client=None):
+    from app.models.usuario import Usuario
+    from app.utils.security import create_access_token, hash_password
 
-    login = client.post(
-        "/api/v1/usuarios/auth/login",
-        json={
-            "correo_usuario": usuario["correo_usuario"],
-            "contrasena_usuario": usuario["contrasena_usuario"]
-        }
-    )
-    assert login.status_code == 200
-    return {"Authorization": f"Bearer {login.json()['access_token']}"}
+    with TestingSessionLocal() as db:
+        usuario = db.query(Usuario).filter(
+            Usuario.correo_usuario == "admin@test.com"
+        ).first()
+        if not usuario:
+            usuario = Usuario(
+                nombre_usuario="Admin",
+                apellido_usuario="Prueba",
+                correo_usuario="admin@test.com",
+                telefono_usuario="3001234567",
+                contrasena_usuario=hash_password("Admin#2026"),
+                rol="Administrador",
+                estado="ACTIVA"
+            )
+            db.add(usuario)
+            db.commit()
+            db.refresh(usuario)
+
+        token = create_access_token({
+            "sub": str(usuario.id_usuario),
+            "rol": usuario.rol,
+            "correo": usuario.correo_usuario,
+            "nombre_usuario": usuario.nombre_usuario,
+            "apellido_usuario": usuario.apellido_usuario
+        })
+
+    return {"Authorization": f"Bearer {token}"}
+
+
+def crear_usuario_empresa_test(db, correo):
+    from app.models.usuario import Usuario
+    from app.utils.security import create_access_token, hash_password
+
+    usuario = db.query(Usuario).filter(
+        Usuario.correo_usuario == correo
+    ).first()
+    if not usuario:
+        usuario = Usuario(
+            nombre_usuario="Empresa de prueba",
+            apellido_usuario="Empresa",
+            correo_usuario=correo,
+            telefono_usuario="3001234567",
+            contrasena_usuario=hash_password("Empresa#2026"),
+            rol="empresa",
+            estado="ACTIVA"
+        )
+        db.add(usuario)
+        db.commit()
+        db.refresh(usuario)
+
+    token = create_access_token({
+        "sub": str(usuario.id_usuario),
+        "rol": usuario.rol,
+        "correo": usuario.correo_usuario,
+        "nombre_usuario": usuario.nombre_usuario,
+        "apellido_usuario": usuario.apellido_usuario
+    })
+    return usuario.id_usuario, {
+        "Authorization": f"Bearer {token}"
+    }
 
 
 @pytest.fixture
 def db():
-
     Base.metadata.drop_all(bind=engine_test)
     Base.metadata.create_all(bind=engine_test)
-
     session = TestingSessionLocal()
-
     try:
         yield session
     finally:
@@ -77,13 +106,10 @@ def db():
 
 @pytest.fixture
 def client(db):
-
     def override_get_db():
         yield db
 
     app.dependency_overrides[get_db] = override_get_db
-
     with TestClient(app) as test_client:
         yield test_client
-
     app.dependency_overrides.clear()

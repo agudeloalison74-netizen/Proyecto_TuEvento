@@ -175,8 +175,33 @@ def enviar_mensaje(
                 status_code=403,
                 detail="Solo puedes responder desde tu propia empresa"
             )
-        if rol != "empresa":
+        if rol == "cliente":
+            if id_destinatario not in {None, empresa.id_usuario}:
+                raise HTTPException(
+                    status_code=403,
+                    detail="Solo puedes contactar al usuario de la empresa."
+                )
             id_destinatario = empresa.id_usuario
+
+        if rol == "empresa":
+            conversacion_existente = db.query(Mensaje.id_mensaje).filter(
+                Mensaje.id_empresa == id_empresa,
+                (
+                    (Mensaje.id_remitente == id_destinatario)
+                    | (Mensaje.id_destinatario == id_destinatario)
+                )
+            ).first()
+            if not conversacion_existente:
+                raise HTTPException(
+                    status_code=403,
+                    detail="Solo puedes responder conversaciones existentes."
+                )
+
+    elif rol in {"cliente", "empresa"}:
+        raise HTTPException(
+            status_code=422,
+            detail="Debes indicar la empresa de la conversación."
+        )
 
     if not id_destinatario:
         raise HTTPException(

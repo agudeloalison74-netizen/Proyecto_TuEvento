@@ -7,9 +7,15 @@ from app.models.empresa import Empresa
 from app.models.reserva import Reserva
 from app.models.servicio import Servicio
 from app.models.disponibilidad import Disponibilidad
+from app.models.notificacion import Notificacion
+from tests.conftest import TestingSessionLocal, crear_usuario_empresa_test
 
 
 def crear_usuario_y_headers(client, correo, rol):
+    if rol.lower() == "empresa":
+        with TestingSessionLocal() as db:
+            return crear_usuario_empresa_test(db, correo)
+
     datos = {
         "nombre_usuario": "Usuario",
         "apellido_usuario": "Prueba",
@@ -403,6 +409,52 @@ def test_cliente_puede_puntuar_servicio_realizado_y_empresa_responder(client, db
     assert creada.status_code == 201
     assert creada.json()["calificacion"] == 5
 
+    resena_id = creada.json()["id_resena"]
+    edicion_ajena = client.put(
+        f"/api/v1/resenas/{resena_id}",
+        headers=headers_otro_cliente,
+        json={
+            "descripcion_resena": "Comentario ajeno.",
+            "calificacion": 1
+        }
+    )
+    assert edicion_ajena.status_code == 404
+
+    editada = client.put(
+        f"/api/v1/resenas/{resena_id}",
+        headers=headers_cliente,
+        json={
+            "descripcion_resena": "Actualicé mi opinión.",
+            "calificacion": 4
+        }
+    )
+    assert editada.status_code == 200
+    assert editada.json()["descripcion_resena"] == "Actualicé mi opinión."
+    assert editada.json()["calificacion"] == 4
+
+    resenas_no_aprobadas = client.get(
+        "/api/v1/resenas/publicas",
+        params={"id_empresa": "900123456"}
+    )
+    assert resenas_no_aprobadas.status_code == 200
+    assert resenas_no_aprobadas.json() == []
+
+    from tests.conftest import admin_headers
+    headers_admin = admin_headers(client)
+    aprobada = client.patch(
+        f"/api/v1/admin/moderacion/resenas/{resena_id}",
+        headers=headers_admin,
+        json={"estado": "APROBADO"}
+    )
+    assert aprobada.status_code == 200
+
+    resenas_publicas = client.get(
+        "/api/v1/resenas/publicas",
+        params={"id_empresa": "900123456"}
+    )
+    assert len(resenas_publicas.json()) == 1
+    assert resenas_publicas.json()[0]["calificacion"] == 4
+
     comentarios_cliente = client.get(
         "/api/v1/resenas/mis-resenas",
         headers=headers_cliente
@@ -532,6 +584,16 @@ def test_crear_reserva_guarda_datos_y_no_permite_suplantar_cliente(client, db):
     )
     assert creada.status_code == 201
     assert creada.json()["tipo_evento"] == "Matrimonio"
+
+    notificaciones_empresa = client.get(
+        "/api/v1/notificaciones/",
+        headers=headers_empresa
+    )
+    assert notificaciones_empresa.status_code == 200
+    assert len(notificaciones_empresa.json()) == 1
+    assert notificaciones_empresa.json()[0]["titulo"] == (
+        "Nueva solicitud de servicio"
+    )
 
     suplantada = client.post(
         "/api/v1/reservas/",

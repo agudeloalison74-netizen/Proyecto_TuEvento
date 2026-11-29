@@ -207,7 +207,24 @@ def crear_reserva(
         mensaje=reserva.mensaje
     )
 
+    empresa = db.query(Empresa).filter(
+        Empresa.id_empresa == servicio.id_empresa
+    ).first()
+    if not empresa:
+        db.rollback()
+        return None, "La empresa asociada al servicio no existe"
     db.add(nueva_reserva)
+    db.flush()
+    db.add(Notificacion(
+        id_usuario=empresa.id_usuario,
+        titulo="Nueva solicitud de servicio",
+        mensaje=(
+            f"Recibiste la solicitud #{nueva_reserva.id_reserva} "
+            f"para {servicio.nombre_servicio}."
+        ),
+        leida=False,
+        creada_en=datetime.now(timezone.utc).replace(tzinfo=None)
+    ))
     db.commit()
     db.refresh(nueva_reserva)
 
@@ -295,6 +312,22 @@ def crear_reservas_evento(
         )
         db.add(nueva_reserva)
         nuevas_reservas.append(nueva_reserva)
+        empresa = db.query(Empresa).filter(
+            Empresa.id_empresa == servicio.id_empresa
+        ).first()
+        if not empresa:
+            db.rollback()
+            return None, "La empresa asociada al servicio no existe"
+        db.add(Notificacion(
+            id_usuario=empresa.id_usuario,
+            titulo="Nueva solicitud de servicio",
+            mensaje=(
+                f"Recibiste una solicitud para "
+                f"{servicio.nombre_servicio}."
+            ),
+            leida=False,
+            creada_en=datetime.now(timezone.utc).replace(tzinfo=None)
+        ))
 
     try:
         db.commit()
