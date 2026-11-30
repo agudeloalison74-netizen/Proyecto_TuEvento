@@ -1,4 +1,4 @@
-from sqlalchemy import Column, String, Text, Integer, ForeignKey, DateTime
+from sqlalchemy import Boolean, Column, String, Text, Integer, ForeignKey, DateTime
 
 from app.config.database import Base
 
@@ -32,6 +32,11 @@ class Empresa(Base):
         nullable=True
     )
 
+    logo_filename = Column(
+        String(100),
+        nullable=True
+    )
+
     id_ciudad = Column(
         Integer,
         ForeignKey("ciudad.id_ciudad"),
@@ -54,3 +59,11 @@ class Empresa(Base):
         DateTime,
         nullable=True
     )
+
+    aprobada = Column(Boolean, nullable=False, default=True)
+
+    @property
+    def logo_url(self) -> str | None:
+        if not self.logo_filename:
+            return None
+        return f"/api/v1/empresas/{self.id_empresa}/logo"

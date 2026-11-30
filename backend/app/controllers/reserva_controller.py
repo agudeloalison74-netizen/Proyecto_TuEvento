@@ -1,4 +1,5 @@
 from fastapi import HTTPException, status
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.models.empresa import Empresa
@@ -6,56 +7,56 @@ from app.models.resena import Resena
 from app.models.reserva import Reserva
 from app.models.usuario import Usuario
 from app.models.servicio import Servicio
-from app.models.disponibilidad import Disponibilidad
 from app.models.notificacion import Notificacion
 from datetime import datetime, timezone
 
 from app.schemas.reserva_schema import ReservaCreate, ReservaEventoCreate
 
 
-def validar_fecha_y_disponibilidad(
-    db: Session,
-    id_servicio: int,
-    fecha_hora: datetime
-) -> str | None:
+def validar_fecha_futura(fecha_hora: datetime) -> str | None:
     ahora = datetime.now(timezone.utc).replace(tzinfo=None)
     if fecha_hora.date() <= ahora.date():
         return "La fecha del evento debe ser posterior al día actual"
-
-    disponibilidad = (
-        db.query(Disponibilidad)
-        .filter(
-            Disponibilidad.id_servicio == id_servicio,
-            Disponibilidad.fecha_hora == fecha_hora
-        )
-        .first()
-    )
-    if disponibilidad:
-        if disponibilidad.estado.upper() not in {"DISPONIBLE"}:
-            return "El servicio no está disponible en esa fecha y hora"
-
-    registros = db.query(Disponibilidad).filter(
-        Disponibilidad.id_servicio == id_servicio
-    ).all()
-    if not registros:
-        return "El servicio no tiene disponibilidad publicada"
-
-    disponible_exacto = any(
-        item.estado.upper() in {"DISPONIBLE", "OCUPADO"}
-        and item.fecha_hora == fecha_hora
-        for item in registros
-    )
-    if not disponible_exacto:
-        return "La fecha y hora no coinciden con la disponibilidad publicada"
-
-    horario = next(
-        item for item in registros
-        if item.fecha_hora == fecha_hora
-    )
-    if horario.estado.upper() == "OCUPADO":
-        return "El horario seleccionado ya está ocupado"
-
     return None
+
+
+def _servicios_ocupados_en_fecha(
+    db: Session,
+    ids_servicios: list[int],
+    fecha_hora: datetime
+) -> set[int]:
+    filas = (
+        db.query(Reserva.id_servicio)
+        .filter(
+            Reserva.id_servicio.in_(ids_servicios),
+            func.date(Reserva.fecha_hora) == fecha_hora.date(),
+            func.upper(Reserva.estado).in_(("PENDIENTE", "ACEPTADA"))
+        )
+        .distinct()
+        .all()
+    )
+    return {fila[0] for fila in filas}
+
+
+def obtener_fechas_ocupadas(
+    db: Session,
+    ids_servicios: list[int]
+) -> list[dict]:
+    filas = (
+        db.query(Reserva.id_servicio, func.date(Reserva.fecha_hora))
+        .filter(
+            Reserva.id_servicio.in_(ids_servicios),
+            func.date(Reserva.fecha_hora) >= datetime.now().date(),
+            func.upper(Reserva.estado).in_(("PENDIENTE", "ACEPTADA"))
+        )
+        .distinct()
+        .order_by(Reserva.id_servicio, func.date(Reserva.fecha_hora))
+        .all()
+    )
+    return [
+        {"id_servicio": id_servicio, "fecha": str(fecha)}
+        for id_servicio, fecha in filas
+    ]
 
 
 def obtener_reservas(db: Session):
@@ -165,37 +166,29 @@ def crear_reserva(
     if not servicio:
         return None, "El servicio indicado no existe"
 
-    error_fecha = validar_fecha_y_disponibilidad(
-        db,
-        reserva.id_servicio,
-        reserva.fecha_hora
-    )
+    error_fecha = validar_fecha_futura(reserva.fecha_hora)
     if error_fecha:
         return None, error_fecha
 
-    estados_no_disponibles = {
-        "agotado",
-        "no disponible",
-        "no_disponible",
-        "indisponible",
-        "suspendido",
-        "unavailable"
-    }
+    empresa = db.query(Empresa).filter(
+        Empresa.id_empresa == servicio.id_empresa
+    ).with_for_update().first()
+    if not empresa:
+        return None, "La empresa asociada al servicio no existe"
 
-    disponibilidad_bloqueada = (
-        db.query(Disponibilidad)
-        .filter(Disponibilidad.id_servicio == reserva.id_servicio)
-        .all()
-    )
+    if _servicios_ocupados_en_fecha(
+        db,
+        [servicio.id_servicio],
+        reserva.fecha_hora
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                "La fecha seleccionada ya tiene una solicitud pendiente "
+                "o aceptada para este servicio."
+            )
+        )
 
-    for disponibilidad in disponibilidad_bloqueada:
-        estado_normalizado = (
-            disponibilidad.estado or ""
-        ).strip().lower()
-        if estado_normalizado in estados_no_disponibles:
-            return None, "El servicio no está disponible"
-
-    # Crear la reserva
     nueva_reserva = Reserva(
         id_usuario=reserva.id_usuario,
         id_servicio=reserva.id_servicio,
@@ -208,6 +201,17 @@ def crear_reserva(
     )
 
     db.add(nueva_reserva)
+    db.flush()
+    db.add(Notificacion(
+        id_usuario=empresa.id_usuario,
+        titulo="Nueva solicitud de servicio",
+        mensaje=(
+            f"Recibiste la solicitud #{nueva_reserva.id_reserva} "
+            f"para {servicio.nombre_servicio}."
+        ),
+        leida=False,
+        creada_en=datetime.now(timezone.utc).replace(tzinfo=None)
+    ))
     db.commit()
     db.refresh(nueva_reserva)
 
@@ -248,39 +252,42 @@ def crear_reservas_evento(
     if faltantes:
         return None, "Uno o más servicios indicados no existen"
 
-    estados_no_disponibles = {
-        "agotado",
-        "no disponible",
-        "no_disponible",
-        "indisponible",
-        "suspendido",
-        "unavailable"
-    }
-
-    disponibilidades = (
-        db.query(Disponibilidad)
-        .filter(Disponibilidad.id_servicio.in_(ids_servicios))
+    ids_empresas = sorted({
+        servicio.id_empresa
+        for servicio in servicios
+    })
+    empresas = (
+        db.query(Empresa)
+        .filter(Empresa.id_empresa.in_(ids_empresas))
+        .order_by(Empresa.id_empresa)
+        .with_for_update()
         .all()
     )
+    empresas_por_id = {
+        empresa.id_empresa: empresa
+        for empresa in empresas
+    }
+    if len(empresas_por_id) != len(ids_empresas):
+        return None, "La empresa asociada a uno de los servicios no existe"
 
-    for disponibilidad in disponibilidades:
-        estado_normalizado = (
-            disponibilidad.estado or ""
-        ).strip().lower()
-        if estado_normalizado in estados_no_disponibles:
-            return None, (
-                f"El servicio {disponibilidad.id_servicio} "
-                "no está disponible"
+    servicios_ocupados = _servicios_ocupados_en_fecha(
+        db,
+        ids_servicios,
+        solicitud.fecha_hora
+    )
+    if servicios_ocupados:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                "La fecha seleccionada ya tiene una solicitud pendiente "
+                "o aceptada para uno de los servicios elegidos."
             )
+        )
 
     nuevas_reservas = []
     for id_servicio in ids_servicios:
         servicio = servicios_por_id[id_servicio]
-        error_fecha = validar_fecha_y_disponibilidad(
-            db,
-            id_servicio,
-            solicitud.fecha_hora
-        )
+        error_fecha = validar_fecha_futura(solicitud.fecha_hora)
         if error_fecha:
             return None, error_fecha
         nueva_reserva = Reserva(
@@ -295,6 +302,17 @@ def crear_reservas_evento(
         )
         db.add(nueva_reserva)
         nuevas_reservas.append(nueva_reserva)
+        empresa = empresas_por_id[servicio.id_empresa]
+        db.add(Notificacion(
+            id_usuario=empresa.id_usuario,
+            titulo="Nueva solicitud de servicio",
+            mensaje=(
+                f"Recibiste una solicitud para "
+                f"{servicio.nombre_servicio}."
+            ),
+            leida=False,
+            creada_en=datetime.now(timezone.utc).replace(tzinfo=None)
+        ))
 
     try:
         db.commit()
@@ -350,13 +368,6 @@ def actualizar_estado_reserva(
         )
 
     reserva.estado = nuevo_estado
-    if nuevo_estado == "ACEPTADA":
-        disponibilidad = db.query(Disponibilidad).filter(
-            Disponibilidad.id_servicio == reserva.id_servicio,
-            Disponibilidad.fecha_hora == reserva.fecha_hora
-        ).first()
-        if disponibilidad:
-            disponibilidad.estado = "OCUPADO"
     db.add(Notificacion(
         id_usuario=reserva.id_usuario,
         titulo="Actualización de solicitud",

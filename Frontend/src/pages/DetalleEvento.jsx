@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 
 import "../styles/empresas.css";
+import AuthenticatedImage from "../components/AuthenticatedImage";
 
 
 function DetalleEvento() {
@@ -263,11 +264,21 @@ function DetalleEvento() {
                 <div className="evento-detail-card mt-4">
 
 
-                    <img
-                        src={empresa.imagen}
-                        alt={empresa.nombre}
-                        className="evento-detail-image"
-                    />
+                    {empresa.logo_url ? (
+                        <AuthenticatedImage
+                            url={empresa.logo_url}
+                            alt={`Logo de ${empresa.nombre}`}
+                            className="evento-detail-image"
+                        />
+                    ) : (
+                        <div
+                            className="evento-detail-image empresa-logo-placeholder"
+                            role="img"
+                            aria-label={`Logo no cargado para ${empresa.nombre}`}
+                        >
+                            {empresa.nombre.slice(0, 1).toUpperCase()}
+                        </div>
+                    )}
 
 
                     <div className="evento-detail-content">

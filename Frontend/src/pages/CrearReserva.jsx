@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 
 import "../styles/reserva.css";
 import { crearReserva } from "../services/reservaService";
+import CalendarioDisponibilidad from "../components/CalendarioDisponibilidad";
 
 
 function CrearReserva() {
@@ -38,6 +39,11 @@ function CrearReserva() {
 
         if (!servicio?.id_servicio) {
             setErrorEnvio("Selecciona un servicio antes de enviar la solicitud.");
+            return;
+        }
+
+        if (!fecha || !hora) {
+            setErrorEnvio("Selecciona una fecha disponible y una hora.");
             return;
         }
 
@@ -170,13 +176,10 @@ function CrearReserva() {
                                                 Fecha del evento
                                             </label>
 
-                                            <input
-                                                type="date"
-                                                value={fecha}
-                                                onChange={(e) =>
-                                                    setFecha(e.target.value)
-                                                }
-                                                required
+                                            <CalendarioDisponibilidad
+                                                serviceIds={[servicio.id_servicio]}
+                                                selectedDate={fecha}
+                                                onDateChange={setFecha}
                                             />
 
                                         </div>
@@ -337,7 +340,7 @@ function CrearReserva() {
                                 <button
                                     type="submit"
                                     className="btn-reserva-submit"
-                                    disabled={enviando}
+                                    disabled={enviando || !fecha || !hora}
                                 >
                                     {enviando ? "Enviando solicitud..." : "Enviar solicitud"}
                                 </button>

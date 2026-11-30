@@ -47,7 +47,7 @@ SELECT
 FROM servicio s
 JOIN empresa emp ON s.id_empresa = emp.id_empresa
 JOIN disponibilidad d ON s.id_servicio = d.id_servicio
-WHERE d.estado = 'Disponible'
+WHERE UPPER(d.estado) = 'DISPONIBLE'
 ORDER BY d.fecha_hora ASC;
 
 -- Reseñas de Clientes por Empresa

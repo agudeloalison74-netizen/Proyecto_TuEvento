@@ -2,7 +2,11 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { listarMisReservas } from "../services/reservaService";
-import { crearResena, listarMisResenas } from "../services/resenaService";
+import {
+    actualizarResena,
+    crearResena,
+    listarMisResenas
+} from "../services/resenaService";
 import "../styles/actividad.css";
 
 function eventoRealizado(reserva) {
@@ -25,6 +29,9 @@ function ComentariosCliente() {
     const [cargando, setCargando] = useState(true);
     const [error, setError] = useState("");
     const [mensaje, setMensaje] = useState("");
+    const [resenaEditando, setResenaEditando] = useState(null);
+    const [textoEdicion, setTextoEdicion] = useState("");
+    const [puntuacionEdicion, setPuntuacionEdicion] = useState("");
 
     const cargarDatos = useCallback(async () => {
         setCargando(true);
@@ -80,6 +87,36 @@ function ComentariosCliente() {
             setError(
                 errorGuardar.response?.data?.detail ||
                 "No se pudo guardar tu comentario."
+            );
+        } finally {
+            setEnviandoId(null);
+        }
+    };
+
+    const iniciarEdicion = (resena) => {
+        setResenaEditando(resena.id_resena);
+        setTextoEdicion(resena.descripcion_resena || "");
+        setPuntuacionEdicion(String(resena.calificacion || ""));
+    };
+
+    const guardarEdicion = async (event) => {
+        event.preventDefault();
+        if (!resenaEditando) return;
+        setError("");
+        setMensaje("");
+        setEnviandoId(resenaEditando);
+        try {
+            await actualizarResena(resenaEditando, {
+                descripcion_resena: textoEdicion,
+                calificacion: Number(puntuacionEdicion)
+            });
+            setResenaEditando(null);
+            setMensaje("Tu reseña se actualizó y quedó pendiente de revisión.");
+            await cargarDatos();
+        } catch (errorGuardar) {
+            setError(
+                errorGuardar.response?.data?.detail ||
+                "No se pudo actualizar tu reseña."
             );
         } finally {
             setEnviandoId(null);
@@ -216,6 +253,64 @@ function ComentariosCliente() {
                                                     <strong>Respuesta de {resena.nombre_empresa}</strong>
                                                     <p>{resena.respuesta_empresa}</p>
                                                 </div>
+                                            )}
+                                            {resenaEditando === resena.id_resena ? (
+                                                <form onSubmit={guardarEdicion}>
+                                                    <label
+                                                        className="actividad-label"
+                                                        htmlFor={`editar-puntuacion-${resena.id_resena}`}
+                                                    >
+                                                        Puntuación
+                                                    </label>
+                                                    <select
+                                                        id={`editar-puntuacion-${resena.id_resena}`}
+                                                        className="actividad-input"
+                                                        value={puntuacionEdicion}
+                                                        onChange={(event) => setPuntuacionEdicion(event.target.value)}
+                                                        required
+                                                    >
+                                                        <option value="" disabled>Elige una puntuación</option>
+                                                        {[5, 4, 3, 2, 1].map((valor) => (
+                                                            <option key={valor} value={valor}>{valor} de 5</option>
+                                                        ))}
+                                                    </select>
+                                                    <label
+                                                        className="actividad-label"
+                                                        htmlFor={`editar-comentario-${resena.id_resena}`}
+                                                    >
+                                                        Comentario
+                                                    </label>
+                                                    <textarea
+                                                        id={`editar-comentario-${resena.id_resena}`}
+                                                        className="actividad-input"
+                                                        value={textoEdicion}
+                                                        onChange={(event) => setTextoEdicion(event.target.value)}
+                                                        maxLength="2000"
+                                                        required
+                                                    />
+                                                    <button
+                                                        className="actividad-button"
+                                                        type="submit"
+                                                        disabled={enviandoId === resena.id_resena}
+                                                    >
+                                                        Guardar cambios
+                                                    </button>
+                                                    <button
+                                                        className="actividad-button"
+                                                        type="button"
+                                                        onClick={() => setResenaEditando(null)}
+                                                    >
+                                                        Cancelar
+                                                    </button>
+                                                </form>
+                                            ) : (
+                                                <button
+                                                    className="actividad-button"
+                                                    type="button"
+                                                    onClick={() => iniciarEdicion(resena)}
+                                                >
+                                                    Editar reseña
+                                                </button>
                                             )}
                                         </article>
                                     ))}

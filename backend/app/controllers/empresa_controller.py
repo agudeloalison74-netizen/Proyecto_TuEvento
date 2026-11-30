@@ -5,7 +5,12 @@ from app.models.ciudad import Ciudad
 from app.models.usuario import Usuario
 from app.models.servicio import Servicio
 
-from app.schemas.empresa_schema import EmpresaCreate, EmpresaUpdate
+from app.schemas.empresa_schema import (
+    EmpresaCreate,
+    EmpresaUpdate,
+    RegistroEmpresaRequest
+)
+from app.utils.security import hash_password
 
 
 def obtener_empresas(db: Session):
@@ -101,6 +106,53 @@ def crear_empresa(
     db.refresh(nueva_empresa)
 
     return nueva_empresa, None
+
+
+def registrar_empresa_publica(
+    db: Session,
+    datos: RegistroEmpresaRequest
+):
+    correo = str(datos.correo_usuario)
+    if db.query(Usuario).filter(
+        Usuario.correo_usuario == correo
+    ).first():
+        return None, "El correo electrónico ya está registrado"
+
+    if db.query(Empresa).filter(
+        Empresa.id_empresa == datos.id_empresa
+    ).first():
+        return None, "El NIT de la empresa ya está registrado"
+
+    ciudad = db.query(Ciudad).filter(
+        Ciudad.id_ciudad == datos.id_ciudad
+    ).first()
+    if not ciudad:
+        return None, "La ciudad indicada no existe"
+
+    usuario = Usuario(
+        nombre_usuario=datos.nombre_empresa,
+        apellido_usuario="Empresa",
+        correo_usuario=correo,
+        telefono_usuario=datos.contacto_empresa,
+        contrasena_usuario=hash_password(datos.contrasena_usuario),
+        rol="empresa"
+    )
+    db.add(usuario)
+    db.flush()
+
+    empresa = Empresa(
+        id_empresa=datos.id_empresa,
+        nombre_empresa=datos.nombre_empresa,
+        descripcion_empresa=datos.descripcion_empresa,
+        contacto_empresa=datos.contacto_empresa,
+        direccion_empresa=datos.direccion_empresa,
+        id_ciudad=datos.id_ciudad,
+        id_usuario=usuario.id_usuario
+    )
+    db.add(empresa)
+    db.commit()
+    db.refresh(empresa)
+    return empresa, None
 
 
 def actualizar_empresa(

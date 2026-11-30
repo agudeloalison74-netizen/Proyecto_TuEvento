@@ -1,3 +1,5 @@
+from typing import Literal
+
 from pydantic import BaseModel, EmailStr, Field
 
 
@@ -15,9 +17,9 @@ class RegistroRequest(BaseModel):
 
     telefono_usuario: str
 
-    contrasena_usuario: str
+    contrasena_usuario: str = Field(min_length=8)
 
-    rol: str
+    rol: Literal["cliente", "Cliente"] = "cliente"
 
 
 # =========================================================

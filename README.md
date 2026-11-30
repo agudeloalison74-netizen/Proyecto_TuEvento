@@ -1,63 +1,60 @@
 # 🎉 TuEvento
 
+## Instalación rápida
+
+1. Instalar Python 3.14, Node.js 20+, PostgreSQL 16 y Git.
+2. Clonar el repositorio y abrirlo en la raíz.
+3. Windows: ejecutar `.\scripts\setup.ps1`.
+4. Linux/macOS: ejecutar `./scripts/setup.sh`.
+5. Crear la base PostgreSQL `tuevento` o usar Docker Compose.
+6. Completar `SMTP_USER` y `SMTP_PASSWORD` en `.env`; con Gmail, usar una
+   contraseña de aplicación (no la contraseña normal). Reiniciar el backend
+   después de guardar cambios en `.env`.
+7. Ejecutar el backend: `cd backend && py -m uvicorn main:app --reload`.
+8. Ejecutar el frontend: `cd Frontend && npm run dev`.
+9. Ejecutar pruebas: `cd backend && py -m pytest --cov=app`.
+10. Ejecutar calidad: `py -m flake8 backend/app --max-line-length=100`.
+
+Credenciales de demostración: `admin.demo@example.com`, `cliente.demo@example.com`
+y `empresa.demo@example.com`. Contraseña común: `DemoTuEvento2026!`. Son
+credenciales públicas exclusivas para demostración.
+
 TuEvento es una aplicación web para la gestión y reserva de eventos. 
 La plataforma permite conectar a clientes con empresas encargadas de organizar eventos, facilitando la consulta de servicios y la solicitud de reservas.
 
 El proyecto está dividido en un Backend desarrollado con FastAPI y un Frontend desarrollado con React y Bootstrap.
 
-# 📁 Estructura del proyecto
+# 📁 Estructura real del proyecto
 
+```text
 Proyecto_TuEvento/
-│
 ├── backend/
-│   │
-│   ├── app/
-│   │   ├── controllers/
-│   │   ├── models/
-│   │   ├── routes/
-│   │   ├── schemas/
-│   │   ├── utils/
-│   │   └── ...
-│   │
-│   ├── venv/
-│   ├── main.py
-│   ├── requirements.txt
-│   └── .env
-│
-├── frontend/
-│   │
-│   ├── public/
-│   │   ├── favicon.svg
-│   │   └── icons.svg
-│   │
+│   ├── app/                 # API FastAPI: config, controllers, models, routes, schemas y utils
+│   ├── tests/               # Pruebas pytest
+│   ├── main.py              # Punto de entrada de la API
+│   └── requirements.txt     # Dependencias Python
+├── Frontend/
+│   ├── public/              # Archivos públicos de Vite
 │   ├── src/
-│   │   ├── assets/
-│   │   │
-│   │   ├── components/
-│   │   │
-│   │   ├── context/
-│   │   │
-│   │   ├── pages/
-│   │   │
-│   │   ├── services/
-│   │   │
-│   │   ├── styles/
-│   │   │
-│   │   ├── App.css
-│   │   ├── App.jsx
-│   │   ├── index.css
-│   │   └── main.jsx
-│   │
-│   ├── .env
-│   ├── .gitignore
-│   ├── eslint.config.js
-│   ├── index.html
+│   │   ├── assets/          # Imágenes y recursos importados
+│   │   ├── components/      # Componentes reutilizables
+│   │   ├── pages/           # Vistas React activas
+│   │   ├── routes/          # Enrutamiento de la aplicación
+│   │   ├── services/        # Cliente HTTP y servicios de API
+│   │   └── styles/          # Estilos CSS
 │   ├── package.json
-│   ├── package-lock.json
-│   ├── README.md
-│   └── vite.config.js
-│
+│   └── package-lock.json
+├── database/                # Esquema, datos y migraciones SQL
+├── docs/                    # Documentación del proyecto y limpieza
+├── .env.example             # Plantilla local del backend, sin credenciales
+├── locustfile.py            # Prueba de carga de endpoints públicos
 └── README.md
+```
+
+Los archivos `.env`, los entornos virtuales, `node_modules`, las cargas locales y
+las salidas de compilación son configuración o artefactos locales: se conservan
+en el equipo cuando se necesitan, pero no se versionan. Las dependencias del
+frontend se instalan desde `Frontend/package-lock.json`.
 
 
 # 💻 Tecnologías utilizadas
@@ -205,6 +202,13 @@ inicio de sesión. Las cuentas empresariales también consultan los datos de su
 empresa y sus servicios publicados; al volver a `/`, conservan su inicio
 empresarial en lugar de ver la portada de clientes.
 
+Desde el portal empresarial se puede subir el logo que aparece en las tarjetas
+públicas y vincular cada evento publicado con servicios propios. El cliente
+puede elegir uno de esos eventos y quitar del carrito los servicios que no
+necesita. El calendario deshabilita por servicio los días con solicitudes
+pendientes o reservas aceptadas; una solicitud rechazada libera ese día.
+Administración también permite crear departamentos y ciudades desde su panel.
+
 # 🔌 Comunicación Frontend - Backend
 
 El Frontend y el Backend son proyectos independientes, pero se comunican mediante una API REST.
@@ -230,6 +234,13 @@ Vite mostrará una dirección similar a:
 http://127.0.0.1:3001
 
 # ⚙️ Instalación del Backend
+
+Desde la raíz, crea la configuración local a partir de la plantilla y completa
+los valores requeridos. El archivo `.env` no se versiona:
+
+```powershell
+Copy-Item .env.example .env
+```
 
 *Ingresar a la carpeta:*
 
@@ -259,7 +270,13 @@ uvicorn main:app --reload
 
 *Ingresar a la carpeta:*
 
-cd frontend
+cd Frontend
+
+*Crear la configuración local de Vite:*
+
+```powershell
+Copy-Item .env.example .env
+```
 
 *Instalar las dependencias:*
 
@@ -274,89 +291,66 @@ está ocupado, Vite mostrará un error en lugar de cambiar silenciosamente a otr
 
 # 🗄️ Base de datos
 
-TuEvento usa PostgreSQL. Para instalar el esquema completo vigente en un
-computador nuevo, instala PostgreSQL, inicia el servicio y desde la raiz del
-repositorio crea una base vacia y ejecuta el script:
+TuEvento usa PostgreSQL. En un computador nuevo, instala PostgreSQL, inicia el
+servicio, crea una base vacia y ejecuta los siete scripts de
+[`database/README.md`](./database/README.md) en el orden numerado:
 
 ```powershell
 createdb -U postgres tuevento
-psql -U postgres -d tuevento -f database/1_CREAR_TABLAS.sql
+psql -U postgres -d tuevento -v ON_ERROR_STOP=1 -f database/1_CREAR_TABLAS.sql
+psql -U postgres -d tuevento -v ON_ERROR_STOP=1 -f database/2_FUNCIONES_DISPARADORES.sql
+psql -U postgres -d tuevento -v ON_ERROR_STOP=1 -f "database/3_INSERCION DE DATOS.sql"
+psql -U postgres -d tuevento -v ON_ERROR_STOP=1 -f database/4_CONSULTAS_MULTI.TABLA.sql
+psql -U postgres -d tuevento -v ON_ERROR_STOP=1 -f database/5_VERIFICAR_DATOS_INSERTADOS.sql
+psql -U postgres -d tuevento -v ON_ERROR_STOP=1 -f database/6_VARIOS.SQL
+psql -U postgres -d tuevento -v ON_ERROR_STOP=1 -f database/7_MIGRACION_LOGO_EMPRESA.sql
 ```
 
-También puedes crear la base `tuevento` desde pgAdmin, abrir
-[`database/1_CREAR_TABLAS.sql`](./database/1_CREAR_TABLAS.sql) en el Query Tool
-de esa base y ejecutar el script completo. Este archivo crea el esquema final
-con sus tablas, relaciones, restricciones, indices y disparadores; no ejecutes
-las migraciones históricas en una base recién creada. Las instrucciones y
-precauciones están en [`database/README.md`](./database/README.md).
+Tambien puedes abrir los siete archivos en pgAdmin y ejecutarlos, en orden,
+sobre la base `tuevento`. El tercer archivo carga datos ficticios de
+demostracion. Sus credenciales estan documentadas en
+[`database/README.md`](./database/README.md); no las uses en produccion.
 
-Para preparar una exposición con datos ficticios, ejecuta después y de forma
-opcional:
-
-```powershell
-psql -U postgres -d tuevento -f database/DATOS_DEMO_PRESENTACION.sql
-```
-
-Las cuentas y contraseña de demostración están documentadas en
-[`database/README.md`](./database/README.md). No las uses en producción.
-
-Luego crea `backend\.env` (no lo subas a Git) con los datos de conexión:
+Completa `.env` en la raíz (no lo subas a Git) con los datos de conexión.
+La plantilla está en [`.env.example`](./.env.example):
 
 ```env
-DATABASE_URL=postgresql://postgres:TU_PASSWORD@localhost:5432/tuevento
-SECRET_KEY=REEMPLAZA_POR_UNA_CLAVE_ALEATORIA
+DATABASE_URL=postgresql://USUARIO:CONTRASENA@localhost:5432/tuevento
+SECRET_KEY=REEMPLAZAR_POR_UNA_CLAVE_ALEATORIA
 ```
 
-Genera un `SECRET_KEY` nuevo para cada instalación, por ejemplo con
-`python -c "import secrets; print(secrets.token_urlsafe(48))"`. Si la contraseña
+Genera un `SECRET_KEY` hexadecimal nuevo para cada instalación con
+`python -c "import secrets; print(secrets.token_hex(32))"`. Reemplaza el texto
+de ejemplo antes de iniciar el backend y no publiques el resultado. Si la contraseña
 de PostgreSQL contiene caracteres especiales, codifícala para usarla dentro
 de la URL. No compartas ni publiques el archivo `.env`.
 
 # 🔑 Variables de entorno
 
-Las variables sensibles no deben almacenarse directamente en el código fuente.
+Las variables sensibles se guardan únicamente en los archivos `.env` locales,
+ignorados por Git. Usa [`.env.example`](./.env.example) como plantilla del
+backend y [`Frontend/.env.example`](./Frontend/.env.example) para Vite.
 
-Backend
+Para habilitar la recuperación de contraseña, configura SMTP en el `.env` local
+del backend. En Gmail usa una contraseña de aplicación; no uses la contraseña
+normal de la cuenta.
 
-El archivo .env contiene las variables necesarias para la conexión con la base de datos y la configuración de seguridad.
-
-Ejemplo:
-
-DATABASE_URL=tu_url_de_conexion
-SECRET_KEY=tu_clave_secreta
-
-Para habilitar la recuperación de contraseña, configura también el servidor SMTP
-del correo desde el que se enviarán los códigos y las contraseñas temporales:
-
-```env
-SMTP_HOST=smtp.gmail.com
-SMTP_PORT=587
-SMTP_USER=tu-correo@gmail.com
-SMTP_PASSWORD=tu-clave-de-aplicacion
-SMTP_FROM=tu-correo@gmail.com
-SMTP_USE_TLS=true
-SMTP_USE_SSL=false
-```
-
-En Gmail usa una contraseña de aplicación; no uses ni publiques la contraseña
-normal de la cuenta. Para SMTP con SSL directo, configura `SMTP_USE_SSL=true`,
-`SMTP_USE_TLS=false` y el puerto que indique tu proveedor.
+Para SMTP con SSL directo, configura `SMTP_USE_SSL=true`,
+`SMTP_USE_TLS=false` y el puerto que indique tu proveedor. No publiques los
+valores ni copies credenciales reales a los archivos `.env.example`.
 
 Las bases nuevas creadas con `database/1_CREAR_TABLAS.sql` ya incluyen los
-campos de puntuación y respuesta de reseñas, detalles de solicitudes y
-recuperación de contraseña. Las migraciones históricas se reservan únicamente
-para actualizar bases antiguas.
+campos de puntuación y respuesta de reseñas, detalles de solicitudes,
+moderación y recuperación de contraseña. Para una base existente, no vuelvas a
+ejecutar el esquema inicial: respalda e inspecciona esa base antes de modificarla.
 
 Los códigos expiran en 10 minutos y se invalidan después de verificarse o de
 cinco intentos fallidos. Se puede solicitar un código nuevo después de un
 minuto.
 Frontend
 
-El frontend puede utilizar un archivo .env para almacenar la URL del Backend.
-
-Ejemplo:
-
-VITE_API_URL=http://127.0.0.1:8000
+La plantilla [`Frontend/.env.example`](./Frontend/.env.example) contiene la URL
+local de la API. Cópiala como `Frontend/.env` y no publiques ese archivo.
 🌳 Organización de ramas
 
 El proyecto se maneja utilizando ramas independientes para cada parte del sistema.
@@ -364,10 +358,10 @@ El proyecto se maneja utilizando ramas independientes para cada parte del sistem
 Ejemplo:
 
 main
-│
-├── Backend
-├── database│
-└── frontend
+├── backend/
+├── Frontend/
+├── database/
+└── docs/
 
 También se pueden crear ramas específicas para funcionalidades:
 

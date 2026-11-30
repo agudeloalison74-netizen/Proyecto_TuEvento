@@ -199,6 +199,99 @@
     transform: translateY(-1px);
 }
 
+.calendar-picker {
+    padding: 14px;
+    border: 1px solid #e4d8f2;
+    border-radius: 12px;
+    background: #fff;
+}
+
+.calendar-help,
+.calendar-status,
+.calendar-selected {
+    margin: 0 0 12px;
+    color: #665a72;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.calendar-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+    text-transform: capitalize;
+}
+
+.calendar-heading button {
+    width: 36px;
+    height: 36px;
+    border: 1px solid #e4d8f2;
+    border-radius: 8px;
+    color: #6C2BD9;
+    background: #fff;
+    font-size: 24px;
+    line-height: 1;
+}
+
+.calendar-heading button:disabled {
+    color: #aaa2b1;
+    cursor: not-allowed;
+}
+
+.calendar-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 5px;
+    text-align: center;
+}
+
+.calendar-weekday {
+    padding: 5px 0;
+    color: #756b80;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.calendar-day {
+    min-height: 38px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    color: #30243d;
+    background: #f5f0fb;
+    font: inherit;
+}
+
+.calendar-day:hover:not(:disabled),
+.calendar-day.selected {
+    border-color: #6C2BD9;
+    color: #fff;
+    background: #6C2BD9;
+}
+
+.calendar-day:disabled {
+    color: #aaa2b1;
+    background: #f2f0f3;
+    cursor: not-allowed;
+}
+
+.calendar-day.occupied:disabled {
+    color: #a64b51;
+    background: #fcebed;
+    text-decoration: line-through;
+}
+
+.calendar-error {
+    margin: 10px 0 0;
+    color: #9b1c16;
+    font-size: 13px;
+}
+
+.calendar-selected {
+    margin: 12px 0 0;
+}
+
 @media (max-width: 600px) {
 
     .reserva-card {

@@ -1,16 +1,18 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 
 import api from "../services/api";
 import "../styles/actividad.css";
 
 function ActividadCliente() {
+    const location = useLocation();
     const [notificaciones, setNotificaciones] = useState([]);
     const [mensajes, setMensajes] = useState([]);
     const [cargando, setCargando] = useState(true);
     const [error, setError] = useState("");
-    const [destinatario, setDestinatario] = useState("");
-    const [idEmpresa, setIdEmpresa] = useState("");
+    const [idEmpresa, setIdEmpresa] = useState(
+        () => new URLSearchParams(location.search).get("empresa") || ""
+    );
     const [contenido, setContenido] = useState("");
 
     useEffect(() => {
@@ -73,10 +75,7 @@ function ActividadCliente() {
         setError("");
         try {
             const respuesta = await api.post("/mensajes/", {
-                id_empresa: idEmpresa || undefined,
-                id_destinatario: destinatario
-                    ? Number(destinatario)
-                    : undefined,
+                id_empresa: idEmpresa,
                 contenido
             });
             setMensajes((actuales) => [...actuales, respuesta.data]);
@@ -88,6 +87,10 @@ function ActividadCliente() {
             );
         }
     };
+
+    const mensajesVisibles = mensajes.filter(
+        (mensaje) => !idEmpresa || mensaje.id_empresa === idEmpresa
+    );
 
     return (
         <main className="actividad-page">
@@ -151,17 +154,7 @@ function ActividadCliente() {
                                         setIdEmpresa(evento.target.value)
                                     }
                                     placeholder="Ej. 900123456"
-                                />
-                                <label className="actividad-label" htmlFor="destinatario">
-                                    ID de usuario destinatario (opcional)
-                                </label>
-                                <input
-                                    id="destinatario"
-                                    className="actividad-input"
-                                    type="number"
-                                    min="1"
-                                    value={destinatario}
-                                    onChange={(evento) => setDestinatario(evento.target.value)}
+                                    required
                                 />
                                 <label className="actividad-label" htmlFor="mensaje">
                                     Mensaje
@@ -179,10 +172,10 @@ function ActividadCliente() {
                                     Enviar mensaje
                                 </button>
                             </form>
-                            {mensajes.length === 0 ? (
+                            {mensajesVisibles.length === 0 ? (
                                 <p className="actividad-feedback">No tienes conversaciones.</p>
                             ) : (
-                                mensajes.map((mensaje) => (
+                                mensajesVisibles.map((mensaje) => (
                                     <article
                                         className="actividad-card"
                                         key={mensaje.id_mensaje}

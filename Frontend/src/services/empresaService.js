@@ -1,15 +1,10 @@
 import api from "./api";
 
-// Registrar empresa
-export const registrarEmpresa = async (datosEmpresa, accessToken) => {
+// Registro público de una cuenta empresarial y su empresa en una sola operación.
+export const registrarEmpresa = async (datosEmpresa) => {
     const response = await api.post(
-        "/empresas/",
-        datosEmpresa,
-        {
-            headers: {
-                Authorization: `Bearer ${accessToken}`
-            }
-        }
+        "/empresas/registro",
+        datosEmpresa
     );
 
     return response.data;

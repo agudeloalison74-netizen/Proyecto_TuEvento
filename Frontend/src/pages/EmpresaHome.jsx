@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
+import AuthenticatedImage from "../components/AuthenticatedImage";
 import api from "../services/api";
 import { cerrarSesion } from "../services/usuarioService";
 import "../styles/empresaHome.css";
@@ -19,25 +20,60 @@ function EmpresaHome() {
         descripcion_servicio: "",
         precio_referencia: ""
     });
-    const [disponibilidades, setDisponibilidades] = useState([]);
     const [categorias, setCategorias] = useState([]);
     const [eventos, setEventos] = useState([]);
     const [muestras, setMuestras] = useState([]);
-    const [nuevaDisponibilidad, setNuevaDisponibilidad] = useState({
-        id_servicio: "",
-        fecha_hora: "",
-        estado: "DISPONIBLE"
-    });
+    const [serviciosEvento, setServiciosEvento] = useState({});
+    const [logoFile, setLogoFile] = useState(null);
+    const [vistaPreviaLogo, setVistaPreviaLogo] = useState("");
+    const logoInputRef = useRef(null);
+    const [imagenMuestra, setImagenMuestra] = useState(null);
+    const [vistaPreviaMuestra, setVistaPreviaMuestra] = useState("");
+    const imagenMuestraRef = useRef(null);
     const [nuevoEvento, setNuevoEvento] = useState({
         nombre_evento: "",
         descripcion_evento: "",
-        id_categoria: ""
+        id_categoria: "",
+        id_servicios: []
     });
     const [nuevaMuestra, setNuevaMuestra] = useState({
         id_servicio: "",
         descripcion_muestra: "",
-        url: ""
+        id_evento: ""
     });
+
+    useEffect(() => {
+        if (!imagenMuestra) {
+            setVistaPreviaMuestra("");
+            return undefined;
+        }
+
+        const url = URL.createObjectURL(imagenMuestra);
+        setVistaPreviaMuestra(url);
+        return () => URL.revokeObjectURL(url);
+    }, [imagenMuestra]);
+
+    useEffect(() => {
+        if (!logoFile) {
+            setVistaPreviaLogo("");
+            return undefined;
+        }
+
+        const url = URL.createObjectURL(logoFile);
+        setVistaPreviaLogo(url);
+        return () => URL.revokeObjectURL(url);
+    }, [logoFile]);
+
+    useEffect(() => {
+        setServiciosEvento(Object.fromEntries(
+            eventos.map((evento) => [
+                evento.id_evento,
+                (evento.servicios || []).map(
+                    (servicio) => String(servicio.id_servicio)
+                )
+            ])
+        ));
+    }, [eventos]);
 
     const handleCerrarSesion = () => {
         cerrarSesion();
@@ -49,25 +85,64 @@ function EmpresaHome() {
 
         const cargarServicios = async () => {
             try {
-                const [
-                    respuesta,
-                    respuestaDisponibilidad,
-                    respuestaEventos,
-                    respuestaMuestras,
-                    respuestaCategorias
-                ] = await Promise.all([
+                const resultados = await Promise.allSettled([
                     api.get("/empresas/mis-servicios"),
-                    api.get("/disponibilidades/mi-empresa"),
                     api.get("/eventos/mi-empresa"),
                     api.get("/muestras/mi-empresa"),
                     api.get("/categorias/")
                 ]);
-                if (activa) {
-                    setDatos(respuesta.data);
-                    setDisponibilidades(respuestaDisponibilidad.data);
-                    setEventos(respuestaEventos.data);
-                    setMuestras(respuestaMuestras.data);
-                    setCategorias(respuestaCategorias.data);
+                if (!activa) return;
+
+                const [
+                    resultadoServicios,
+                    resultadoEventos,
+                    resultadoMuestras,
+                    resultadoCategorias
+                ] = resultados;
+
+                if (resultadoServicios.status === "rejected") {
+                    setError(
+                        resultadoServicios.reason?.response?.data?.detail ||
+                        "No se pudieron cargar los servicios de la empresa."
+                    );
+                    return;
+                }
+
+                setDatos(resultadoServicios.value.data);
+                const erroresAuxiliares = [];
+                [
+                    {
+                        resultado: resultadoEventos,
+                        nombre: "eventos",
+                        actualizar: setEventos
+                    },
+                    {
+                        resultado: resultadoMuestras,
+                        nombre: "trabajos del portafolio",
+                        actualizar: setMuestras
+                    },
+                    {
+                        resultado: resultadoCategorias,
+                        nombre: "categorías",
+                        actualizar: setCategorias
+                    }
+                ].forEach(({ resultado, nombre, actualizar }) => {
+                    if (resultado.status === "fulfilled") {
+                        actualizar(resultado.value.data);
+                        return;
+                    }
+
+                    actualizar([]);
+                    const detalle = resultado.reason?.response?.data?.detail;
+                    erroresAuxiliares.push(
+                        `${nombre}${typeof detalle === "string" ? ` (${detalle})` : ""}`
+                    );
+                });
+
+                if (erroresAuxiliares.length > 0) {
+                    setError(
+                        `No se pudieron cargar ${erroresAuxiliares.join(", ")}. Las demás funciones siguen disponibles.`
+                    );
                 }
             } catch (errorCarga) {
                 if (activa) {
@@ -138,6 +213,10 @@ function EmpresaHome() {
 
     const crearEvento = async (evento) => {
         evento.preventDefault();
+        if (nuevoEvento.id_servicios.length === 0) {
+            setError("Asocia al menos un servicio de tu empresa al evento.");
+            return;
+        }
         setGuardando(true);
         setError("");
         setMensaje("");
@@ -145,12 +224,14 @@ function EmpresaHome() {
             await api.post("/eventos/", {
                 ...nuevoEvento,
                 id_categoria: Number(nuevoEvento.id_categoria),
+                id_servicios: nuevoEvento.id_servicios.map(Number),
                 id_empresa: datos.empresa.id_empresa
             });
             setNuevoEvento({
                 nombre_evento: "",
                 descripcion_evento: "",
-                id_categoria: ""
+                id_categoria: "",
+                id_servicios: []
             });
             await recargarEventos();
             setMensaje("Evento agregado a tu portafolio.");
@@ -158,6 +239,91 @@ function EmpresaHome() {
             setError(
                 errorCrear.response?.data?.detail ||
                 "No se pudo registrar el evento."
+            );
+        } finally {
+            setGuardando(false);
+        }
+    };
+
+    const guardarServiciosEvento = async (evento) => {
+        const ids = serviciosEvento[evento.id_evento] || [];
+        if (ids.length === 0) {
+            setError("Cada evento debe tener al menos un servicio asociado.");
+            return;
+        }
+        setGuardando(true);
+        setError("");
+        setMensaje("");
+        try {
+            await api.put(`/eventos/${evento.id_evento}/servicios`, {
+                id_servicios: ids.map(Number)
+            });
+            await recargarEventos();
+            setMensaje("Servicios del evento actualizados.");
+        } catch (errorActualizar) {
+            setError(
+                errorActualizar.response?.data?.detail ||
+                "No se pudieron actualizar los servicios del evento."
+            );
+        } finally {
+            setGuardando(false);
+        }
+    };
+
+    const seleccionarLogo = (evento) => {
+        const archivo = evento.target.files?.[0] || null;
+        if (!archivo) {
+            setLogoFile(null);
+            return;
+        }
+        const extension = archivo.name.split(".").pop()?.toLowerCase();
+        if (
+            !["jpg", "jpeg", "png", "webp"].includes(extension) ||
+            (archivo.type && !["image/jpeg", "image/png", "image/webp"].includes(archivo.type))
+        ) {
+            setError("Selecciona un logo JPG, PNG o WEBP.");
+            evento.target.value = "";
+            setLogoFile(null);
+            return;
+        }
+        if (archivo.size > 5 * 1024 * 1024) {
+            setError("El logo no puede superar los 5 MB.");
+            evento.target.value = "";
+            setLogoFile(null);
+            return;
+        }
+        setError("");
+        setLogoFile(archivo);
+    };
+
+    const subirLogo = async (evento) => {
+        evento.preventDefault();
+        if (!logoFile) {
+            setError("Selecciona el archivo del logo antes de subirlo.");
+            return;
+        }
+        setGuardando(true);
+        setError("");
+        setMensaje("");
+        try {
+            const datosLogo = new FormData();
+            datosLogo.append("imagen", logoFile);
+            const respuesta = await api.post("/empresas/mi-logo", datosLogo, {
+                headers: { "Content-Type": "multipart/form-data" }
+            });
+            setDatos((actuales) => ({
+                ...actuales,
+                empresa: respuesta.data
+            }));
+            setLogoFile(null);
+            if (logoInputRef.current) {
+                logoInputRef.current.value = "";
+            }
+            setMensaje("Logo de empresa actualizado.");
+        } catch (errorLogo) {
+            setError(
+                errorLogo.response?.data?.detail ||
+                "No se pudo guardar el logo."
             );
         } finally {
             setGuardando(false);
@@ -187,19 +353,36 @@ function EmpresaHome() {
 
     const crearMuestra = async (evento) => {
         evento.preventDefault();
+        if (!imagenMuestra) {
+            setError("Selecciona una fotografía para continuar.");
+            return;
+        }
         setGuardando(true);
         setError("");
         setMensaje("");
         try {
-            await api.post("/muestras/", {
-                ...nuevaMuestra,
-                id_servicio: Number(nuevaMuestra.id_servicio)
+            const datosMuestra = new FormData();
+            datosMuestra.append("id_servicio", nuevaMuestra.id_servicio);
+            datosMuestra.append(
+                "descripcion_muestra",
+                nuevaMuestra.descripcion_muestra
+            );
+            if (nuevaMuestra.id_evento) {
+                datosMuestra.append("id_evento", nuevaMuestra.id_evento);
+            }
+            datosMuestra.append("imagen", imagenMuestra);
+            await api.post("/muestras/upload", datosMuestra, {
+                headers: { "Content-Type": "multipart/form-data" }
             });
             setNuevaMuestra({
                 id_servicio: "",
                 descripcion_muestra: "",
-                url: ""
+                id_evento: ""
             });
+            setImagenMuestra(null);
+            if (imagenMuestraRef.current) {
+                imagenMuestraRef.current.value = "";
+            }
             await recargarMuestras();
             setMensaje("Trabajo agregado; será visible cuando lo apruebe el administrador.");
         } catch (errorCrear) {
@@ -210,6 +393,36 @@ function EmpresaHome() {
         } finally {
             setGuardando(false);
         }
+    };
+
+    const seleccionarImagenMuestra = (evento) => {
+        const archivo = evento.target.files?.[0] || null;
+        if (!archivo) {
+            setImagenMuestra(null);
+            return;
+        }
+
+        const extension = archivo.name.split(".").pop()?.toLowerCase();
+        const extensionesPermitidas = ["jpg", "jpeg", "png", "webp"];
+        const tiposPermitidos = ["image/jpeg", "image/png", "image/webp"];
+        if (
+            !extensionesPermitidas.includes(extension) ||
+            (archivo.type && !tiposPermitidos.includes(archivo.type))
+        ) {
+            setError("Selecciona una imagen JPG, PNG o WEBP.");
+            evento.target.value = "";
+            setImagenMuestra(null);
+            return;
+        }
+        if (archivo.size > 5 * 1024 * 1024) {
+            setError("La imagen no puede superar los 5 MB.");
+            evento.target.value = "";
+            setImagenMuestra(null);
+            return;
+        }
+
+        setError("");
+        setImagenMuestra(archivo);
     };
 
     const eliminarMuestra = async (muestra) => {
@@ -275,7 +488,7 @@ function EmpresaHome() {
         setMensaje("");
         try {
             await api.delete(`/servicios/${servicio.id_servicio}`);
-            await recargarServicios();
+            await Promise.all([recargarServicios(), recargarEventos()]);
             setMensaje("Servicio eliminado correctamente.");
         } catch (errorEliminar) {
             setError(
@@ -287,67 +500,10 @@ function EmpresaHome() {
         }
     };
 
-    const crearDisponibilidad = async (evento) => {
-        evento.preventDefault();
-        setGuardando(true);
-        setError("");
-        setMensaje("");
-        try {
-            await api.post("/disponibilidades/", {
-                id_servicio: Number(nuevaDisponibilidad.id_servicio),
-                fecha_hora: nuevaDisponibilidad.fecha_hora,
-                estado: nuevaDisponibilidad.estado
-            });
-            const respuesta = await api.get(
-                "/disponibilidades/mi-empresa"
-            );
-            setDisponibilidades(respuesta.data);
-            setNuevaDisponibilidad({
-                id_servicio: "",
-                fecha_hora: "",
-                estado: "DISPONIBLE"
-            });
-            setMensaje("Disponibilidad registrada correctamente.");
-        } catch (errorDisponibilidad) {
-            setError(
-                errorDisponibilidad.response?.data?.detail ||
-                "No se pudo registrar la disponibilidad."
-            );
-        } finally {
-            setGuardando(false);
-        }
-    };
-
-    const eliminarDisponibilidad = async (disponibilidad) => {
-        setGuardando(true);
-        setError("");
-        setMensaje("");
-        try {
-            await api.delete(
-                `/disponibilidades/${disponibilidad.id_disponibilidad}`
-            );
-            setDisponibilidades((actuales) =>
-                actuales.filter(
-                    (item) =>
-                        item.id_disponibilidad
-                        !== disponibilidad.id_disponibilidad
-                )
-            );
-            setMensaje("Disponibilidad eliminada correctamente.");
-        } catch (errorEliminar) {
-            setError(
-                errorEliminar.response?.data?.detail ||
-                "No se pudo eliminar la disponibilidad."
-            );
-        } finally {
-            setGuardando(false);
-        }
-    };
-
     return (
         <main className="empresa-home">
             <header className="empresa-home-header">
-                <div>
+                <div className="empresa-home-heading">
                     <span className="empresa-home-label">PORTAL EMPRESARIAL</span>
                     <h1>{datos?.empresa.nombre_empresa || "Mis servicios"}</h1>
                     <p>
@@ -355,24 +511,18 @@ function EmpresaHome() {
                     </p>
                 </div>
                 <div className="empresa-home-actions">
-                    <Link
-                        to="/empresa-home#publicar-servicio"
-                        className="empresa-home-link"
-                    >
+                    <a href="#publicar-servicio" className="empresa-home-link">
                         Publicar servicio
-                    </Link>
+                    </a>
                     <Link to="/perfil" className="empresa-home-link">
                         Mi perfil
                     </Link>
-                    <Link to="/empresa-home#servicios" className="empresa-home-link">
+                    <a href="#servicios" className="empresa-home-link">
                         Mis servicios
-                    </Link>
-                    <Link
-                        to="/empresa-home#portafolio"
-                        className="empresa-home-link"
-                    >
+                    </a>
+                    <a href="#portafolio" className="empresa-home-link">
                         Eventos y trabajos
-                    </Link>
+                    </a>
                     <Link to="/empresa/solicitudes" className="empresa-home-link">
                         Solicitudes de servicios
                     </Link>
@@ -388,148 +538,64 @@ function EmpresaHome() {
 
             {cargando && <p role="status">Cargando servicios...</p>}
             {!cargando && error && (
-                <p className="empresa-home-message" role="alert">{error}</p>
+                <p className="empresa-home-message error" role="alert">{error}</p>
             )}
             {mensaje && (
-                <p className="empresa-home-message" role="status">{mensaje}</p>
+                <p className="empresa-home-message success" role="status">{mensaje}</p>
             )}
 
-            {!cargando && !error && (
+            {!cargando && datos && (
+                <section className="empresa-logo-panel" aria-labelledby="empresa-logo-title">
+                    <div className="empresa-logo-current">
+                        {vistaPreviaLogo ? (
+                            <img src={vistaPreviaLogo} alt="Vista previa del logo" />
+                        ) : datos.empresa.logo_url ? (
+                            <AuthenticatedImage
+                                url={datos.empresa.logo_url}
+                                alt={`Logo de ${datos.empresa.nombre_empresa}`}
+                                className="empresa-logo-preview"
+                            />
+                        ) : (
+                            <div className="empresa-logo-placeholder">
+                                {datos.empresa.nombre_empresa.slice(0, 1).toUpperCase()}
+                            </div>
+                        )}
+                    </div>
+                    <form onSubmit={subirLogo} className="empresa-servicio-form">
+                        <h2 id="empresa-logo-title">Logo de tu empresa</h2>
+                        <p>
+                            Este logo se mostrará en las tarjetas públicas y en tu perfil.
+                        </p>
+                        <label className="empresa-file-label">
+                            Selecciona un logo JPG, PNG o WEBP (máximo 5 MB)
+                            <input
+                                ref={logoInputRef}
+                                type="file"
+                                accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                                onChange={seleccionarLogo}
+                            />
+                        </label>
+                        <button type="submit" disabled={guardando || !logoFile}>
+                            {guardando ? "Guardando..." : "Subir logo"}
+                        </button>
+                    </form>
+                </section>
+            )}
+
+            {!cargando && datos && (
                 <section className="empresa-servicios" id="servicios">
-                    <form
-                        onSubmit={crearDisponibilidad}
-                        className="empresa-servicio-form"
-                    >
-                        <h2>Registrar disponibilidad</h2>
-                        <select
-                            aria-label="Servicio"
-                            value={nuevaDisponibilidad.id_servicio}
-                            onChange={(evento) =>
-                                setNuevaDisponibilidad((actual) => ({
-                                    ...actual,
-                                    id_servicio: evento.target.value
-                                }))
-                            }
-                            required
+                    <div className="empresa-servicios-form-grid">
+                        <form
+                            onSubmit={crearServicio}
+                            className="empresa-servicio-form"
+                            id="publicar-servicio"
                         >
-                            <option value="">Selecciona un servicio</option>
-                            {datos?.servicios.map((servicio) => (
-                                <option
-                                    key={servicio.id_servicio}
-                                    value={servicio.id_servicio}
-                                >
-                                    {servicio.nombre_servicio}
-                                </option>
-                            ))}
-                        </select>
-                        <input
-                            aria-label="Fecha y hora"
-                            type="datetime-local"
-                            value={nuevaDisponibilidad.fecha_hora}
-                            onChange={(evento) =>
-                                setNuevaDisponibilidad((actual) => ({
-                                    ...actual,
-                                    fecha_hora: evento.target.value
-                                }))
-                            }
-                            required
-                        />
-                        <select
-                            aria-label="Estado de disponibilidad"
-                            value={nuevaDisponibilidad.estado}
-                            onChange={(evento) =>
-                                setNuevaDisponibilidad((actual) => ({
-                                    ...actual,
-                                    estado: evento.target.value
-                                }))
-                            }
-                        >
-                            <option value="DISPONIBLE">Disponible</option>
-                            <option value="OCUPADO">Ocupado</option>
-                        </select>
-                        <button type="submit" disabled={guardando}>
-                            Registrar disponibilidad
-                        </button>
-                    </form>
-
-                    {disponibilidades.length > 0 && (
-                        <div className="empresa-servicio-form">
-                            <h2>Horarios configurados</h2>
-                            {disponibilidades.map((item) => (
-                                <div
-                                    key={item.id_disponibilidad}
-                                    className="empresa-servicio-actions"
-                                >
-                                    <span>
-                                        Servicio {item.id_servicio}:{" "}
-                                        {new Date(item.fecha_hora).toLocaleString("es-CO")}
-                                        {" — "}
-                                        {item.estado}
-                                    </span>
-                                    <button
-                                        type="button"
-                                        onClick={() =>
-                                            eliminarDisponibilidad(item)
-                                        }
-                                        disabled={guardando}
-                                    >
-                                        Eliminar
-                                    </button>
-                                </div>
-                            ))}
-                        </div>
-                    )}
-
-                    <form
-                        onSubmit={crearServicio}
-                        className="empresa-servicio-form"
-                        id="publicar-servicio"
-                    >
-                        <h2>Publicar nuevo servicio</h2>
-                        <input
-                            aria-label="Nombre del servicio"
-                            placeholder="Nombre del servicio"
-                            value={nuevoServicio.nombre_servicio}
-                            onChange={(evento) => setNuevoServicio((actual) => ({
-                                ...actual,
-                                nombre_servicio: evento.target.value
-                            }))}
-                            required
-                        />
-                        <textarea
-                            aria-label="Descripción del servicio"
-                            placeholder="Descripción"
-                            value={nuevoServicio.descripcion_servicio}
-                            onChange={(evento) => setNuevoServicio((actual) => ({
-                                ...actual,
-                                descripcion_servicio: evento.target.value
-                            }))}
-                            required
-                        />
-                        <input
-                            aria-label="Precio de referencia"
-                            type="number"
-                            min="0"
-                            step="0.01"
-                            placeholder="Precio de referencia"
-                            value={nuevoServicio.precio_referencia}
-                            onChange={(evento) => setNuevoServicio((actual) => ({
-                                ...actual,
-                                precio_referencia: evento.target.value
-                            }))}
-                        />
-                        <button type="submit" disabled={guardando}>
-                            {guardando ? "Guardando..." : "Publicar servicio"}
-                        </button>
-                    </form>
-
-                    {servicioEditando && (
-                        <form onSubmit={guardarServicio} className="empresa-servicio-form">
-                            <h2>Editar servicio</h2>
+                            <h2>Publicar nuevo servicio</h2>
                             <input
                                 aria-label="Nombre del servicio"
-                                value={servicioEditando.nombre_servicio}
-                                onChange={(evento) => setServicioEditando((actual) => ({
+                                placeholder="Nombre del servicio"
+                                value={nuevoServicio.nombre_servicio}
+                                onChange={(evento) => setNuevoServicio((actual) => ({
                                     ...actual,
                                     nombre_servicio: evento.target.value
                                 }))}
@@ -537,8 +603,9 @@ function EmpresaHome() {
                             />
                             <textarea
                                 aria-label="Descripción del servicio"
-                                value={servicioEditando.descripcion_servicio}
-                                onChange={(evento) => setServicioEditando((actual) => ({
+                                placeholder="Descripción"
+                                value={nuevoServicio.descripcion_servicio}
+                                onChange={(evento) => setNuevoServicio((actual) => ({
                                     ...actual,
                                     descripcion_servicio: evento.target.value
                                 }))}
@@ -549,60 +616,114 @@ function EmpresaHome() {
                                 type="number"
                                 min="0"
                                 step="0.01"
-                                value={servicioEditando.precio_referencia ?? ""}
-                                onChange={(evento) => setServicioEditando((actual) => ({
+                                placeholder="Precio de referencia"
+                                value={nuevoServicio.precio_referencia}
+                                onChange={(evento) => setNuevoServicio((actual) => ({
                                     ...actual,
                                     precio_referencia: evento.target.value
                                 }))}
                             />
-                            <button type="submit" disabled={guardando}>Guardar cambios</button>
-                            <button type="button" onClick={() => setServicioEditando(null)}>
-                                Cancelar
+                            <button type="submit" disabled={guardando}>
+                                {guardando ? "Guardando..." : "Publicar servicio"}
                             </button>
                         </form>
-                    )}
-                    {datos.servicios.length === 0 ? (
-                        <p className="empresa-home-message">
-                            Tu empresa todavía no tiene servicios publicados.
-                        </p>
-                    ) : (
-                        datos.servicios.map((servicio) => (
-                            <article
-                                className="empresa-servicio-card"
-                                key={servicio.id_servicio}
+                    </div>
+
+                    <section className="empresa-servicios-lista">
+                        <h2>Mis servicios publicados</h2>
+                        {servicioEditando && (
+                            <form
+                                onSubmit={guardarServicio}
+                                className="empresa-servicio-form empresa-servicio-edicion"
                             >
-                                <h2>{servicio.nombre_servicio}</h2>
-                                <p>{servicio.descripcion_servicio}</p>
-                                {servicio.precio_referencia !== null && (
-                                    <strong>
-                                        Precio de referencia: $
-                                        {Number(servicio.precio_referencia).toLocaleString("es-CO")}
-                                    </strong>
-                                )}
-                                <div className="empresa-servicio-actions">
-                                    <button
-                                        type="button"
-                                        onClick={() => setServicioEditando({ ...servicio })}
-                                        disabled={guardando}
+                                <h2>Editar servicio</h2>
+                                <input
+                                    aria-label="Nombre del servicio"
+                                    value={servicioEditando.nombre_servicio}
+                                    onChange={(evento) => setServicioEditando((actual) => ({
+                                        ...actual,
+                                        nombre_servicio: evento.target.value
+                                    }))}
+                                    required
+                                />
+                                <textarea
+                                    aria-label="Descripción del servicio"
+                                    value={servicioEditando.descripcion_servicio}
+                                    onChange={(evento) => setServicioEditando((actual) => ({
+                                        ...actual,
+                                        descripcion_servicio: evento.target.value
+                                    }))}
+                                    required
+                                />
+                                <input
+                                    aria-label="Precio de referencia"
+                                    type="number"
+                                    min="0"
+                                    step="0.01"
+                                    value={servicioEditando.precio_referencia ?? ""}
+                                    onChange={(evento) => setServicioEditando((actual) => ({
+                                        ...actual,
+                                        precio_referencia: evento.target.value
+                                    }))}
+                                />
+                                <button type="submit" disabled={guardando}>
+                                    Guardar cambios
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setServicioEditando(null)}
+                                >
+                                    Cancelar
+                                </button>
+                            </form>
+                        )}
+                        {datos.servicios.length === 0 ? (
+                            <p className="empresa-home-message">
+                                Tu empresa todavía no tiene servicios publicados.
+                            </p>
+                        ) : (
+                            <div className="empresa-servicios-catalogo">
+                                {datos.servicios.map((servicio) => (
+                                    <article
+                                        className="empresa-servicio-card"
+                                        key={servicio.id_servicio}
                                     >
-                                        Editar
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={() => eliminarServicio(servicio)}
-                                        disabled={guardando}
-                                    >
-                                        Eliminar
-                                    </button>
-                                </div>
-                            </article>
-                        ))
-                    )}
+                                        <h3>{servicio.nombre_servicio}</h3>
+                                        <p>{servicio.descripcion_servicio}</p>
+                                        {servicio.precio_referencia !== null && (
+                                            <strong>
+                                                Precio de referencia: $
+                                                {Number(servicio.precio_referencia).toLocaleString("es-CO")}
+                                            </strong>
+                                        )}
+                                        <div className="empresa-servicio-actions">
+                                            <button
+                                                type="button"
+                                                onClick={() => setServicioEditando({ ...servicio })}
+                                                disabled={guardando}
+                                            >
+                                                Editar
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => eliminarServicio(servicio)}
+                                                disabled={guardando}
+                                            >
+                                                Eliminar
+                                            </button>
+                                        </div>
+                                    </article>
+                                ))}
+                            </div>
+                        )}
+                    </section>
 
                     <section className="empresa-portafolio" id="portafolio">
-                        <div>
-                            <h2>Eventos realizados</h2>
-                            <p>Comparte eventos en los que ha participado tu empresa.</p>
+                        <div className="empresa-portafolio-panel">
+                            <h2>Eventos que pueden elegir tus clientes</h2>
+                            <p>
+                                Publica un evento y asócialo únicamente con servicios de tu empresa.
+                            </p>
                             <form
                                 onSubmit={crearEvento}
                                 className="empresa-servicio-form"
@@ -651,7 +772,48 @@ function EmpresaHome() {
                                         </option>
                                     ))}
                                 </select>
-                                <button type="submit" disabled={guardando}>
+                                <fieldset
+                                    className="empresa-event-services-list"
+                                    disabled={guardando || datos.servicios.length === 0}
+                                >
+                                    <legend>Servicios disponibles para este evento</legend>
+                                    {datos.servicios.map((servicio) => (
+                                        <label key={servicio.id_servicio}>
+                                            <input
+                                                type="checkbox"
+                                                checked={nuevoEvento.id_servicios.includes(
+                                                    String(servicio.id_servicio)
+                                                )}
+                                                onChange={(evento) =>
+                                                    setNuevoEvento((actual) => ({
+                                                        ...actual,
+                                                        id_servicios: evento.target.checked
+                                                            ? [
+                                                                ...actual.id_servicios,
+                                                                String(servicio.id_servicio)
+                                                            ]
+                                                            : actual.id_servicios.filter(
+                                                                (id) => id !== String(servicio.id_servicio)
+                                                            )
+                                                    }))
+                                                }
+                                            />
+                                            <span>
+                                                {servicio.nombre_servicio} · $
+                                                {Number(servicio.precio_referencia || 0).toLocaleString("es-CO")}
+                                            </span>
+                                        </label>
+                                    ))}
+                                    {datos.servicios.length === 0 && (
+                                        <p className="empresa-form-guide">
+                                            Publica un servicio antes de crear un evento.
+                                        </p>
+                                    )}
+                                </fieldset>
+                                <button
+                                    type="submit"
+                                    disabled={guardando || datos.servicios.length === 0}
+                                >
                                     Registrar evento
                                 </button>
                             </form>
@@ -665,6 +827,47 @@ function EmpresaHome() {
                                     >
                                         <h3>{evento.nombre_evento}</h3>
                                         <p>{evento.descripcion_evento}</p>
+                                        <fieldset
+                                            className="empresa-event-services-list"
+                                            disabled={guardando || datos.servicios.length === 0}
+                                        >
+                                            <legend>Servicios asociados</legend>
+                                            {datos.servicios.map((servicio) => (
+                                                <label key={servicio.id_servicio}>
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={(
+                                                            serviciosEvento[evento.id_evento] || []
+                                                        ).includes(String(servicio.id_servicio))}
+                                                        onChange={(cambio) =>
+                                                            setServiciosEvento((actual) => {
+                                                                const seleccionados =
+                                                                    actual[evento.id_evento] || [];
+                                                                return {
+                                                                    ...actual,
+                                                                    [evento.id_evento]: cambio.target.checked
+                                                                        ? [
+                                                                            ...seleccionados,
+                                                                            String(servicio.id_servicio)
+                                                                        ]
+                                                                        : seleccionados.filter(
+                                                                            (id) => id !== String(servicio.id_servicio)
+                                                                        )
+                                                                };
+                                                            })
+                                                        }
+                                                    />
+                                                    <span>{servicio.nombre_servicio}</span>
+                                                </label>
+                                            ))}
+                                        </fieldset>
+                                        <button
+                                            type="button"
+                                            onClick={() => guardarServiciosEvento(evento)}
+                                            disabled={guardando || datos.servicios.length === 0}
+                                        >
+                                            Guardar servicios del evento
+                                        </button>
                                         <button
                                             type="button"
                                             onClick={() => eliminarEvento(evento)}
@@ -677,64 +880,103 @@ function EmpresaHome() {
                             </div>
                         </div>
 
-                        <div>
-                            <h2>Trabajos realizados</h2>
-                            <p>Agrega imágenes con una URL asociada a uno de tus servicios.</p>
+                        <div className="empresa-portafolio-panel">
+                            <h2>Galería de fotos por servicio</h2>
+                            <p>
+                                Sube fotografías reales desde tu dispositivo asociadas a uno de tus servicios publicados para mostrar resultados a tus clientes.
+                            </p>
+                            {datos.servicios.length === 0 && (
+                                <p className="empresa-form-guide">
+                                    Primero publica un servicio para habilitar esta opción
+                                </p>
+                            )}
                             <form
                                 onSubmit={crearMuestra}
                                 className="empresa-servicio-form"
                             >
-                                <select
-                                    aria-label="Servicio relacionado con el trabajo"
-                                    value={nuevaMuestra.id_servicio}
-                                    onChange={(evento) =>
-                                        setNuevaMuestra((actual) => ({
-                                            ...actual,
-                                            id_servicio: evento.target.value
-                                        }))
-                                    }
-                                    required
-                                >
-                                    <option value="">Selecciona un servicio</option>
-                                    {datos.servicios.map((servicio) => (
-                                        <option
-                                            key={servicio.id_servicio}
-                                            value={servicio.id_servicio}
+                                <fieldset disabled={guardando || datos.servicios.length === 0}>
+                                    <select
+                                        aria-label="Servicio relacionado con el trabajo"
+                                        value={nuevaMuestra.id_servicio}
+                                        onChange={(evento) =>
+                                            setNuevaMuestra((actual) => ({
+                                                ...actual,
+                                                id_servicio: evento.target.value
+                                            }))
+                                        }
+                                        required
+                                    >
+                                        <option value="">Selecciona un servicio</option>
+                                        {datos.servicios.map((servicio) => (
+                                            <option
+                                                key={servicio.id_servicio}
+                                                value={servicio.id_servicio}
+                                            >
+                                                {servicio.nombre_servicio}
+                                            </option>
+                                        ))}
+                                    </select>
+                                    {eventos.length > 0 && (
+                                        <select
+                                            aria-label="Evento realizado relacionado (opcional)"
+                                            value={nuevaMuestra.id_evento}
+                                            onChange={(evento) =>
+                                                setNuevaMuestra((actual) => ({
+                                                    ...actual,
+                                                    id_evento: evento.target.value
+                                                }))
+                                            }
                                         >
-                                            {servicio.nombre_servicio}
-                                        </option>
-                                    ))}
-                                </select>
-                                <input
-                                    aria-label="URL de la imagen"
-                                    type="url"
-                                    placeholder="https://.../imagen.jpg"
-                                    value={nuevaMuestra.url}
-                                    onChange={(evento) =>
-                                        setNuevaMuestra((actual) => ({
-                                            ...actual,
-                                            url: evento.target.value
-                                        }))
-                                    }
-                                />
-                                <textarea
-                                    aria-label="Descripción del trabajo"
-                                    placeholder="Descripción del trabajo"
-                                    value={nuevaMuestra.descripcion_muestra}
-                                    onChange={(evento) =>
-                                        setNuevaMuestra((actual) => ({
-                                            ...actual,
-                                            descripcion_muestra: evento.target.value
-                                        }))
-                                    }
-                                />
-                                <button
-                                    type="submit"
-                                    disabled={guardando || datos.servicios.length === 0}
-                                >
-                                    Agregar trabajo
-                                </button>
+                                            <option value="">Sin asociar a un evento</option>
+                                            {eventos.map((evento) => (
+                                                <option
+                                                    key={evento.id_evento}
+                                                    value={evento.id_evento}
+                                                >
+                                                    {evento.nombre_evento}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    )}
+                                    <label className="empresa-file-label">
+                                        Fotografía (JPG, PNG o WEBP; máximo 5 MB)
+                                        <input
+                                            ref={imagenMuestraRef}
+                                            aria-label="Fotografía del trabajo"
+                                            type="file"
+                                            accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                                            onChange={seleccionarImagenMuestra}
+                                            required
+                                        />
+                                    </label>
+                                    <textarea
+                                        aria-label="Descripción del trabajo"
+                                        placeholder="Descripción del trabajo"
+                                        value={nuevaMuestra.descripcion_muestra}
+                                        onChange={(evento) =>
+                                            setNuevaMuestra((actual) => ({
+                                                ...actual,
+                                                descripcion_muestra: evento.target.value
+                                            }))
+                                        }
+                                    />
+                                    <button type="submit">
+                                        Agregar foto al servicio
+                                    </button>
+                                </fieldset>
+                                {vistaPreviaMuestra && (
+                                    <div className="empresa-muestra-preview">
+                                        <span>Vista previa</span>
+                                        <img
+                                            src={vistaPreviaMuestra}
+                                            alt="Vista previa de la fotografía seleccionada"
+                                        />
+                                    </div>
+                                )}
                             </form>
+                            <p className="empresa-moderacion-aviso">
+                                Sube solo fotografías reales de servicios o eventos prestados. Todo el contenido pasa por revisión y moderación antes de publicarse.
+                            </p>
                             <div className="empresa-portafolio-lista">
                                 {muestras.length === 0 ? (
                                     <p>Aún no has agregado trabajos.</p>
@@ -744,10 +986,10 @@ function EmpresaHome() {
                                         key={muestra.id_muestra}
                                     >
                                         {muestra.url && (
-                                            <img
+                                            <AuthenticatedImage
                                                 className="empresa-muestra-imagen"
-                                                src={muestra.url}
-                                                alt={muestra.descripcion_muestra || "Trabajo realizado"}
+                                                url={muestra.url}
+                                                alt="Fotografía de un trabajo realizado"
                                             />
                                         )}
                                         <h3>
@@ -755,9 +997,20 @@ function EmpresaHome() {
                                                 (servicio) =>
                                                     servicio.id_servicio === muestra.id_servicio
                                             )?.nombre_servicio || "Servicio"}
+                                            {muestra.id_evento && (
+                                                <> · {eventos.find(
+                                                    (evento) =>
+                                                        evento.id_evento === muestra.id_evento
+                                                )?.nombre_evento || "Evento realizado"}</>
+                                            )}
                                         </h3>
                                         <p>{muestra.descripcion_muestra}</p>
                                         <span>Estado: {muestra.estado_moderacion}</span>
+                                        {muestra.motivo_rechazo && (
+                                            <p className="empresa-muestra-motivo">
+                                                Motivo de rechazo: {muestra.motivo_rechazo}
+                                            </p>
+                                        )}
                                         <button
                                             type="button"
                                             onClick={() => eliminarMuestra(muestra)}

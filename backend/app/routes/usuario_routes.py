@@ -172,6 +172,14 @@ def actualizar_estado_usuario_route(
     return usuario
 
 
+@router.post("/auth/restablecer-contrasena")
+def restablecer_contrasena_route(
+    datos: RestablecerContrasenaRequest,
+    db: Session = Depends(get_db)
+):
+    return restablecer_contrasena(db, datos)
+
+
 @router.post(
     "/{id_usuario}/restablecer-contrasena",
     status_code=200
@@ -201,8 +209,18 @@ def restablecer_contrasena_usuario_administrador(
 )
 def buscar_usuario(
     id_usuario: int,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    usuario_actual: dict = Depends(get_current_user)
 ):
+    rol = (usuario_actual.get("rol") or "").lower()
+    if (
+        rol not in {"admin", "administrador"}
+        and str(usuario_actual.get("sub")) != str(id_usuario)
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="No tienes permiso para consultar esta cuenta."
+        )
 
     usuario = obtener_usuario(
         db,
@@ -230,7 +248,8 @@ def buscar_usuario(
 )
 def crear_usuario_endpoint(
     usuario: UsuarioCreate,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    usuario_actual: dict = Depends(get_admin_user)
 ):
 
     nuevo_usuario = crear_usuario(
@@ -299,14 +318,6 @@ def recuperar_contrasena(
     db: Session = Depends(get_db)
 ):
     return solicitar_recuperacion_contrasena(db, datos)
-
-
-@router.post("/auth/restablecer-contrasena")
-def restablecer_contrasena_route(
-    datos: RestablecerContrasenaRequest,
-    db: Session = Depends(get_db)
-):
-    return restablecer_contrasena(db, datos)
 
 
 @router.put("/me/contrasena")

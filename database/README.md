@@ -2,66 +2,61 @@
 
 ## Instalacion desde cero
 
-La fuente vigente del esquema completo es `1_CREAR_TABLAS.sql`. Crea las
-tablas, llaves foraneas, restricciones, indices y disparadores necesarios por
-el backend actual. Incluye los modulos de autenticacion, reservas, mensajes,
-moderacion, permisos, suscripciones, pagos y auditoria.
-
-1. Instala PostgreSQL en el computador y asegúrate de que el servicio esté
-   iniciado.
-2. Crea una base vacía llamada `tuevento` (en pgAdmin o con `createdb`).
-3. Desde la raiz del proyecto, ejecuta el script:
-
-   ```powershell
-   psql -U postgres -d tuevento -f database/1_CREAR_TABLAS.sql
-   ```
-
-   En pgAdmin, abre `1_CREAR_TABLAS.sql` en el Query Tool conectado a `tuevento`
-   y ejecuta el archivo completo.
-4. Crea `backend\.env` a partir del ejemplo de conexión del README principal y
-   configura `DATABASE_URL` y `SECRET_KEY`.
-5. Inicia el backend desde `backend` y comprueba `http://127.0.0.1:8000/api/v1/health`.
-
-El script crea la estructura vacía; no crea usuarios administradores ni
-registros ficticios. Registra usuarios desde la aplicación o inserta datos
-propios con contraseñas generadas por el backend.
-
-## Datos para una demostracion
-
-Para poblar una base recién creada con empresas, servicios, disponibilidad,
-reservas, mensajes y otros ejemplos, ejecuta opcionalmente
-`DATOS_DEMO_PRESENTACION.sql` después de `1_CREAR_TABLAS.sql`. El archivo se
-puede ejecutar más de una vez. Desde la raíz del proyecto:
+Requisitos: PostgreSQL instalado y en ejecucion, y `psql` disponible en la
+terminal. Crea una base vacia llamada `tuevento`:
 
 ```powershell
-psql -U postgres -d tuevento -f database/DATOS_DEMO_PRESENTACION.sql
+createdb -U postgres tuevento
 ```
 
-O ábrelo en pgAdmin conectado a `tuevento` y ejecuta el archivo. Usa estas
-cuentas ficticias:
+Desde la raiz del proyecto, ejecuta los archivos en este orden:
 
-- Administrador: `admin.demo@example.com`
-- Cliente: `cliente.demo@example.com`
-- Empresa: `empresa.demo@example.com`
-- Otra empresa: `eventos.demo@example.com`
-- Contraseña para todas: `DemoTuEvento2026!`
+1. `1_CREAR_TABLAS.sql` — crea el esquema completo que necesita el backend.
+2. `2_FUNCIONES_DISPARADORES.sql` — protege la bitacora de auditoria.
+3. `3_INSERCION DE DATOS.sql` — carga datos ficticios para probar el sistema.
+4. `4_CONSULTAS_MULTI.TABLA.sql` — consultas de ejemplo de varias tablas.
+5. `5_VERIFICAR_DATOS_INSERTADOS.sql` — comprueba los datos cargados.
+6. `6_VARIOS.SQL` — consultas opcionales de diagnostico.
+7. `7_MIGRACION_LOGO_EMPRESA.sql` — agrega el campo de logo (es idempotente).
 
-Son credenciales públicas de demostración: no las uses en producción. Para
-volver a mostrar la reserva como pendiente, vuelve a ejecutar el archivo de
-datos demo.
+```powershell
+psql -U postgres -d tuevento -v ON_ERROR_STOP=1 -f database/1_CREAR_TABLAS.sql
+psql -U postgres -d tuevento -v ON_ERROR_STOP=1 -f database/2_FUNCIONES_DISPARADORES.sql
+psql -U postgres -d tuevento -v ON_ERROR_STOP=1 -f "database/3_INSERCION DE DATOS.sql"
+psql -U postgres -d tuevento -v ON_ERROR_STOP=1 -f database/4_CONSULTAS_MULTI.TABLA.sql
+psql -U postgres -d tuevento -v ON_ERROR_STOP=1 -f database/5_VERIFICAR_DATOS_INSERTADOS.sql
+psql -U postgres -d tuevento -v ON_ERROR_STOP=1 -f database/6_VARIOS.SQL
+psql -U postgres -d tuevento -v ON_ERROR_STOP=1 -f database/7_MIGRACION_LOGO_EMPRESA.sql
+```
 
-## Archivos historicos
+Tambien puedes abrir cada archivo en pgAdmin y ejecutarlo sobre la base
+`tuevento`, respetando el orden. Ejecuta los pasos 1 y 2 solo una vez sobre una
+base vacia. El paso 3 se puede repetir; crea o actualiza solamente cuentas y
+registros ficticios de demostracion. Los pasos 4 a 6 son consultas de lectura.
 
-Los scripts `7_ACTUALIZAR_RESENAS.sql`, `8_ACTUALIZAR_SOLICITUDES.sql` y
-`9_MIGRAR_MODULOS_EXTRA.SQL` a `12_ETAPA3_ADMIN_SUSCRIPCIONES_PAGOS.SQL` son
-migraciones para bases antiguas. **No los ejecutes** después de crear la base
-nueva con `1_CREAR_TABLAS.sql`; las estructuras que agregan ya están incluidas.
+Las cuentas demo usan la clave `DemoTuEvento2026!`:
 
-El script `3_INSERCION DE DATOS.sql` es un conjunto antiguo de datos de prueba:
-no forma parte de la instalación y no debe ejecutarse sobre el esquema vigente.
-No se deben usar sus contraseñas de demostración en una instalación real.
+- `admin.demo@example.com`
+- `cliente.demo@example.com`
+- `empresa.demo@example.com`
+- `eventos.demo@example.com`
 
-Para una base ya existente, no ejecutes el script inicial ni todas las
-migraciones a ciegas. Primero toma un respaldo, inspecciona el esquema y aplica
-solo las migraciones que falten. En particular, el script 10 elimina
-`servicio.id_disponibilidad`; confirma el impacto antes de aplicarlo.
+Son cuentas publicas de prueba; no las uses en produccion ni guardes datos
+reales en una instalacion de demostracion.
+
+## Configuracion del backend
+
+Desde la raiz, copia `.env.example` a `.env` y configura la URL de PostgreSQL
+y una clave secreta nueva. No compartas ni subas `.env` a Git.
+
+```env
+DATABASE_URL=postgresql://USUARIO:CONTRASENA@localhost:5432/tuevento
+SECRET_KEY=GENERA_UNA_CLAVE_ALEATORIA_DE_AL_MENOS_32_CARACTERES
+```
+
+Si la contrasena de PostgreSQL contiene caracteres especiales, codificala para
+usarla en la URL de conexion. Para generar una clave aleatoria:
+
+```powershell
+python -c "import secrets; print(secrets.token_hex(32))"
+```

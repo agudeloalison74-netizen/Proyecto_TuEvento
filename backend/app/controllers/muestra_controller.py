@@ -54,7 +54,8 @@ def crear_muestra(
     nueva_muestra = Muestra(
         descripcion_muestra=muestra.descripcion_muestra,
         url=muestra.url,
-        id_servicio=muestra.id_servicio
+        id_servicio=muestra.id_servicio,
+        id_evento=muestra.id_evento
     )
 
     db.add(nueva_muestra)

@@ -51,3 +51,16 @@ class ResenaRespuestaUpdate(BaseModel):
         if not value:
             raise ValueError("La respuesta no puede estar vacía.")
         return value
+
+
+class ResenaUpdate(BaseModel):
+    descripcion_resena: str = Field(min_length=1, max_length=2000)
+    calificacion: Annotated[int, Field(ge=1, le=5)]
+
+    @field_validator("descripcion_resena")
+    @classmethod
+    def validar_descripcion_no_vacia(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("El comentario no puede estar vacío.")
+        return value
