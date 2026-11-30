@@ -1,5 +1,7 @@
 import api from "./api";
 
+const opcionesSinAutenticacion = { skipAuth: true };
+
 export const cerrarSesion = () => {
     [
         "token",
@@ -15,7 +17,8 @@ export const cerrarSesion = () => {
 export const registrarUsuario = async (datosUsuario) => {
     const response = await api.post(
         "/usuarios/auth/registro",
-        datosUsuario
+        datosUsuario,
+        opcionesSinAutenticacion
     );
 
     return response.data;
@@ -25,7 +28,8 @@ export const registrarUsuario = async (datosUsuario) => {
 export const iniciarSesion = async (datosLogin) => {
     const response = await api.post(
         "/usuarios/auth/login",
-        datosLogin
+        datosLogin,
+        opcionesSinAutenticacion
     );
 
     return response.data;
@@ -34,7 +38,8 @@ export const iniciarSesion = async (datosLogin) => {
 export const solicitarRecuperacion = async (correoUsuario) => {
     const response = await api.post(
         "/usuarios/auth/recuperar-contrasena",
-        { correo_usuario: correoUsuario }
+        { correo_usuario: correoUsuario },
+        opcionesSinAutenticacion
     );
 
     return response.data;
@@ -51,7 +56,8 @@ export const restablecerContrasena = async (
             correo_usuario: correoUsuario,
             codigo: codigo,
             contrasena_nueva: contrasenaNueva
-        }
+        },
+        opcionesSinAutenticacion
     );
 
     return response.data;

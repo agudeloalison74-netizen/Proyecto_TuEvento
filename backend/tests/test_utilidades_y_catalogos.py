@@ -8,6 +8,7 @@ from app.utils.auth import get_current_user
 from app.utils.email import enviar_correo
 from app.utils.security import create_access_token
 from tests.conftest import admin_headers
+from tests.conftest import crear_usuario_empresa_test
 
 
 class _FakeQuery:
@@ -136,38 +137,137 @@ def test_crear_y_eliminar_departamento_y_ciudad(client):
     ).status_code == 204
 
 
-def test_crud_disponibilidad_y_muestra(client, db):
+def test_actualizar_y_validar_catalogos(client):
+    headers = admin_headers(client)
+    departamento = client.post(
+        "/api/v1/departamentos/",
+        headers=headers,
+        json={"nombre_departamento": "Valle QA"}
+    )
+    assert departamento.status_code == 201
+    dep_id = departamento.json()["id_departamento"]
+
+    actualizado = client.put(
+        f"/api/v1/departamentos/{dep_id}",
+        headers=headers,
+        json={"nombre_departamento": "Valle Actualizado"}
+    )
+    assert actualizado.status_code == 200
+    assert actualizado.json()["nombre_departamento"] == "Valle Actualizado"
+
+    duplicado = client.post(
+        "/api/v1/departamentos/",
+        headers=headers,
+        json={"nombre_departamento": "   "}
+    )
+    assert duplicado.status_code == 422
+
+
+def test_auditoria_permisos_y_alertas(client):
+    headers = admin_headers(client)
+    auditoria = client.get(
+        "/api/v1/auditoria/",
+        headers=headers,
+        params={"limit": 10, "offset": 0}
+    )
+    assert auditoria.status_code == 200
+
+    alertas = client.get(
+        "/api/v1/auditoria/alertas",
+        headers=headers
+    )
+    assert alertas.status_code == 200
+
+    permisos = client.get(
+        "/api/v1/permisos/",
+        headers=headers
+    )
+    assert permisos.status_code == 200
+
+    filtrada = client.get(
+        "/api/v1/auditoria/",
+        headers=headers,
+        params={
+            "usuario": "1",
+            "accion": "LOGIN",
+            "desde": "2026-01-01T00:00:00",
+            "hasta": "2026-12-31T23:59:59"
+        }
+    )
+    assert filtrada.status_code == 200
+
+    invalida = client.get(
+        "/api/v1/auditoria/",
+        headers=headers,
+        params={"usuario": "no-es-un-id"}
+    )
+    assert invalida.status_code == 422
+
+
+def test_requerir_permiso_y_filtros_resenas(client):
+    from app.models.permiso import Permiso
+    from app.utils.security import require_permission
+
+    class QueryPermiso:
+        def filter(self, *_args, **_kwargs):
+            return self
+
+        def first(self):
+            return Permiso(
+                rol="cliente",
+                codigo="resenas:leer"
+            )
+
+    class DbPermiso:
+        def query(self, _model):
+            return QueryPermiso()
+
+    dependencia = require_permission("resenas:leer")
+    resultado = dependencia(
+        usuario_actual={"rol": "cliente", "sub": "1"},
+        db=DbPermiso()
+    )
+    assert resultado["rol"] == "cliente"
+
+    respuesta = client.get(
+        "/api/v1/resenas/publicas",
+        params={
+            "calificacion": 5,
+            "fecha_desde": "2026-01-01",
+            "fecha_hasta": "2026-12-31",
+            "con_respuesta": True
+        }
+    )
+    assert respuesta.status_code == 200
+
+
+def test_crud_disponibilidad_y_muestra(
+    client,
+    db,
+    tmp_path,
+    monkeypatch
+):
+    from app.routes import muestra_routes
     from app.models.empresa import Empresa
     from app.models.ciudad import Ciudad
     from app.models.departamento import Departamento
+    from app.models.categoria import Categoria
+    from app.models.evento import Evento
     from app.models.servicio import Servicio
     from app.models.usuario import Usuario
     from tests.test_autenticacion import datos_usuario
 
-    usuario = datos_usuario()
-    usuario["correo_usuario"] = "catalogo-extra@test.com"
-    usuario["rol"] = "empresa"
-    registro = client.post(
-        "/api/v1/usuarios/auth/registro",
-        json=usuario
+    id_usuario, headers = crear_usuario_empresa_test(
+        db,
+        "catalogo-extra@test.com"
     )
-    id_usuario = registro.json()["id_usuario"]
-    login = client.post(
-        "/api/v1/usuarios/auth/login",
-        json={
-            "correo_usuario": usuario["correo_usuario"],
-            "contrasena_usuario": usuario["contrasena_usuario"]
-        }
-    )
-    headers = {
-        "Authorization": f"Bearer {login.json()['access_token']}"
-    }
 
     db.add(Departamento(
         id_departamento=1,
         nombre_departamento="Cundinamarca"
     ))
     db.commit()
+    monkeypatch.setattr(muestra_routes, "UPLOAD_DIR", tmp_path)
     db.add(Ciudad(
         id_ciudad=1,
         nombre_ciudad="Bogota",
@@ -184,12 +284,26 @@ def test_crud_disponibilidad_y_muestra(client, db):
         id_usuario=id_usuario
     ))
     db.commit()
+    db.add(Categoria(
+        id_categoria=1,
+        nombre_categoria="Celebraciones",
+        descripcion_categoria="Eventos de prueba"
+    ))
+    db.commit()
     db.add(Servicio(
         id_servicio=1,
         nombre_servicio="Servicio",
         descripcion_servicio="Prueba",
         precio_referencia=100000,
         id_empresa="900-CATALOGO"
+    ))
+    db.commit()
+    db.add(Evento(
+        id_evento=1,
+        nombre_evento="Boda de prueba",
+        descripcion_evento="Evento de ejemplo",
+        id_empresa="900-CATALOGO",
+        id_categoria=1
     ))
     db.commit()
 
@@ -260,6 +374,13 @@ def test_crud_disponibilidad_y_muestra(client, db):
         descripcion_servicio="No pertenece al usuario actual",
         id_empresa="900-AJENA"
     ))
+    db.add(Evento(
+        id_evento=2,
+        nombre_evento="Evento ajeno",
+        descripcion_evento="No pertenece al usuario actual",
+        id_empresa="900-AJENA",
+        id_categoria=1
+    ))
     db.commit()
 
     muestra_ajena = client.post(
@@ -272,6 +393,81 @@ def test_crud_disponibilidad_y_muestra(client, db):
         }
     )
     assert muestra_ajena.status_code == 403
+
+    evento_ajeno = client.post(
+        "/api/v1/muestras/upload",
+        headers=headers,
+        data={"id_servicio": "1", "id_evento": "2"},
+        files={
+            "imagen": (
+                "montaje.png",
+                b"\x89PNG\r\n\x1a\ncontenido",
+                "image/png"
+            )
+        }
+    )
+    assert evento_ajeno.status_code == 400
+
+    imagen = client.post(
+        "/api/v1/muestras/upload",
+        headers=headers,
+        data={
+            "id_servicio": "1",
+            "descripcion_muestra": "Montaje de prueba",
+            "id_evento": "1"
+        },
+        files={
+            "imagen": (
+                "montaje.png",
+                b"\x89PNG\r\n\x1a\ncontenido",
+                "image/png"
+            )
+        }
+    )
+    assert imagen.status_code == 201
+    assert imagen.json()["estado_moderacion"] == "PENDIENTE"
+    assert imagen.json()["creado_en"]
+    assert imagen.json()["url"].startswith("/muestras/media/")
+    assert imagen.json()["id_evento"] == 1
+
+    url_imagen = f"/api/v1{imagen.json()['url']}"
+    assert client.get(url_imagen).status_code == 404
+    imagen_privada = client.get(url_imagen, headers=headers)
+    assert imagen_privada.status_code == 200
+    assert imagen_privada.headers["content-type"] == "image/png"
+    assert imagen_privada.content == b"\x89PNG\r\n\x1a\ncontenido"
+
+    aprobacion = client.patch(
+        f"/api/v1/admin/moderacion/muestras/{imagen.json()['id_muestra']}",
+        headers=admin_headers(client),
+        json={"estado": "APROBADO"}
+    )
+    assert aprobacion.status_code == 200
+    imagen_publica = client.get(url_imagen)
+    assert imagen_publica.status_code == 200
+    assert imagen_publica.content == b"\x89PNG\r\n\x1a\ncontenido"
+
+    formato_invalido = client.post(
+        "/api/v1/muestras/upload",
+        headers=headers,
+        data={"id_servicio": "1"},
+        files={"imagen": ("documento.txt", b"texto", "text/plain")}
+    )
+    assert formato_invalido.status_code == 415
+
+    imagen_grande = client.post(
+        "/api/v1/muestras/upload",
+        headers=headers,
+        data={"id_servicio": "1"},
+        files={
+            "imagen": (
+                "grande.jpg",
+                b"\xff\xd8\xff" + b"x" * (5 * 1024 * 1024),
+                "image/jpeg"
+            )
+        }
+    )
+    assert imagen_grande.status_code == 413
 
     eliminada = client.delete(
         f"/api/v1/muestras/{muestra_id}",
@@ -287,24 +483,10 @@ def test_disponibilidad_rechaza_fecha_pasada_y_solapamiento(client, db):
     from app.models.servicio import Servicio
     from tests.test_autenticacion import datos_usuario
 
-    usuario = datos_usuario()
-    usuario["correo_usuario"] = "disponibilidad-etapa2@test.com"
-    usuario["rol"] = "empresa"
-    registro = client.post(
-        "/api/v1/usuarios/auth/registro",
-        json=usuario
+    id_usuario, headers = crear_usuario_empresa_test(
+        db,
+        "disponibilidad-etapa2@test.com"
     )
-    id_usuario = registro.json()["id_usuario"]
-    login = client.post(
-        "/api/v1/usuarios/auth/login",
-        json={
-            "correo_usuario": usuario["correo_usuario"],
-            "contrasena_usuario": usuario["contrasena_usuario"]
-        }
-    )
-    headers = {
-        "Authorization": f"Bearer {login.json()['access_token']}"
-    }
 
     db.add(Departamento(
         id_departamento=1,

@@ -39,8 +39,7 @@ def crear_servicio_evento(
     ).first()
 
     if existente:
-
-        return None, "La relación ya existe"
+        return None, "El servicio ya fue agregado a tu evento"
 
     nueva_relacion = ServicioEvento(
         id_servicio=relacion.id_servicio,

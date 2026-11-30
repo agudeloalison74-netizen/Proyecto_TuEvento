@@ -2,7 +2,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class ReservaBase(BaseModel):
@@ -18,6 +18,14 @@ class ReservaBase(BaseModel):
 
 class ReservaCreate(ReservaBase):
     estado: Literal["PENDIENTE"] = "PENDIENTE"
+
+    @field_validator("fecha_hora")
+    @classmethod
+    def fecha_hora_futura(cls, value: datetime) -> datetime:
+        ahora = datetime.now(value.tzinfo) if value.tzinfo else datetime.now()
+        if value <= ahora:
+            raise ValueError("La fecha y hora del evento deben ser futuras.")
+        return value
 
 
 class ReservaEstadoUpdate(BaseModel):
@@ -47,3 +55,11 @@ class ReservaEventoCreate(BaseModel):
     tipo_evento: str | None = None
     cantidad_personas: int | None = Field(default=None, ge=1)
     mensaje: str | None = None
+
+    @field_validator("fecha_hora")
+    @classmethod
+    def fecha_hora_futura(cls, value: datetime) -> datetime:
+        ahora = datetime.now(value.tzinfo) if value.tzinfo else datetime.now()
+        if value <= ahora:
+            raise ValueError("La fecha y hora del evento deben ser futuras.")
+        return value

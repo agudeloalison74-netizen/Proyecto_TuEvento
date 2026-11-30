@@ -1,6 +1,6 @@
 
 from tests.test_autenticacion import datos_usuario
-from tests.conftest import admin_headers
+from tests.conftest import admin_headers, crear_usuario_empresa_test
 
 from app.models.departamento import Departamento
 from app.models.ciudad import Ciudad
@@ -10,18 +10,41 @@ from app.models.usuario import Usuario
 
 
 def preparar_datos_empresa(client, db, rol="Cliente"):
-    # Registrar un usuario de prueba
-    usuario = datos_usuario()
-    usuario["rol"] = rol
+    if str(rol).lower() == "empresa":
+        from app.utils.security import hash_password
 
-    respuesta = client.post(
-        "/api/v1/usuarios/auth/registro",
-        json=usuario
-    )
-
-    assert respuesta.status_code == 201
-
-    id_usuario = respuesta.json()["id_usuario"]
+        usuario = datos_usuario()
+        usuario["correo_usuario"] = "laura.qa@test.com"
+        existente = db.query(Usuario).filter(
+            Usuario.correo_usuario == usuario["correo_usuario"]
+        ).first()
+        if existente:
+            existente.rol = "empresa"
+            db.commit()
+            db.refresh(existente)
+        else:
+            existente = Usuario(
+                nombre_usuario=usuario["nombre_usuario"],
+                apellido_usuario=usuario["apellido_usuario"],
+                correo_usuario=usuario["correo_usuario"],
+                telefono_usuario=usuario["telefono_usuario"],
+                contrasena_usuario=hash_password(usuario["contrasena_usuario"]),
+                rol="empresa",
+                estado="ACTIVA"
+            )
+            db.add(existente)
+            db.commit()
+            db.refresh(existente)
+        id_usuario = existente.id_usuario
+    else:
+        usuario = datos_usuario()
+        usuario["rol"] = rol
+        respuesta = client.post(
+            "/api/v1/usuarios/auth/registro",
+            json=usuario
+        )
+        assert respuesta.status_code == 201
+        id_usuario = respuesta.json()["id_usuario"]
 
     # Crear departamento
     departamento = Departamento(
@@ -75,6 +98,58 @@ def test_registrar_empresa_exitoso(client, db):
     assert respuesta.json()["nombre_empresa"] == "Eventos Prueba"
 
 
+def test_registro_publico_empresa_crea_cuenta_y_empresa(client, db):
+    datos = preparar_datos_empresa(client, db)
+    datos.pop("id_usuario")
+    datos.update({
+        "correo_usuario": "nuevo-negocio@test.com",
+        "contrasena_usuario": "Empresa#2026"
+    })
+
+    respuesta = client.post(
+        "/api/v1/empresas/registro",
+        json=datos
+    )
+
+    assert respuesta.status_code == 201
+    assert respuesta.json()["id_empresa"] == datos["id_empresa"]
+    usuario = db.query(Usuario).filter(
+        Usuario.correo_usuario == datos["correo_usuario"]
+    ).one()
+    assert usuario.rol == "empresa"
+    assert usuario.contrasena_usuario.startswith("$2")
+
+    login = client.post(
+        "/api/v1/usuarios/auth/login",
+        json={
+            "correo_usuario": datos["correo_usuario"],
+            "contrasena_usuario": datos["contrasena_usuario"]
+        }
+    )
+    assert login.status_code == 200
+
+
+def test_registro_publico_empresa_rechaza_nit_existente(client, db):
+    datos = preparar_datos_empresa(client, db)
+    datos.pop("id_usuario")
+    datos.update({
+        "correo_usuario": "otro-negocio@test.com",
+        "contrasena_usuario": "Empresa#2026"
+    })
+
+    primera = client.post("/api/v1/empresas/registro", json=datos)
+    segunda = client.post(
+        "/api/v1/empresas/registro",
+        json={**datos, "correo_usuario": "tercer-negocio@test.com"}
+    )
+
+    assert primera.status_code == 201
+    assert segunda.status_code == 409
+    assert db.query(Usuario).filter(
+        Usuario.correo_usuario == "tercer-negocio@test.com"
+    ).first() is None
+
+
 def test_registrar_empresa_requiere_autenticacion_y_rol_admitido(client, db):
     empresa = preparar_datos_empresa(client, db)
 
@@ -124,6 +199,46 @@ def test_buscar_empresa_inexistente(client):
     respuesta = client.get("/api/v1/empresas/999999999")
 
     assert respuesta.status_code == 404
+
+
+def test_empresa_sube_logo_y_lo_muestra_publicamente(
+    client,
+    db,
+    monkeypatch,
+    tmp_path
+):
+    from app.routes import empresa_routes
+
+    datos_empresa = preparar_datos_empresa(client, db, rol="Empresa")
+    db.add(Empresa(**datos_empresa))
+    db.commit()
+    _, headers_empresa = crear_usuario_empresa_test(
+        db,
+        "laura.qa@test.com"
+    )
+    monkeypatch.setattr(empresa_routes, "UPLOAD_DIR", tmp_path)
+
+    subida = client.post(
+        "/api/v1/empresas/mi-logo",
+        headers=headers_empresa,
+        files={
+            "imagen": (
+                "logo.png",
+                b"\x89PNG\r\n\x1a\ncontenido",
+                "image/png"
+            )
+        }
+    )
+
+    assert subida.status_code == 200
+    assert subida.json()["logo_url"] == (
+        "/api/v1/empresas/900123456/logo"
+    )
+
+    imagen = client.get(subida.json()["logo_url"])
+    assert imagen.status_code == 200
+    assert imagen.headers["content-type"] == "image/png"
+    assert imagen.content.startswith(b"\x89PNG\r\n\x1a\n")
 
 
 # CP-EMP-05: Registrar empresa con NIT duplicado
@@ -227,25 +342,10 @@ def test_eliminar_empresa_requiere_administrador(client, db):
 
 
 def test_empresa_solo_ve_sus_servicios(client, db):
-    datos_usuario_empresa = datos_usuario()
-    datos_usuario_empresa["correo_usuario"] = "empresa@test.com"
-    datos_usuario_empresa["rol"] = "empresa"
-    registro = client.post(
-        "/api/v1/usuarios/auth/registro",
-        json=datos_usuario_empresa
+    id_usuario, headers = crear_usuario_empresa_test(
+        db,
+        "empresa@test.com"
     )
-    assert registro.status_code == 201
-    id_usuario = registro.json()["id_usuario"]
-    login = client.post(
-        "/api/v1/usuarios/auth/login",
-        json={
-            "correo_usuario": datos_usuario_empresa["correo_usuario"],
-            "contrasena_usuario": datos_usuario_empresa["contrasena_usuario"]
-        }
-    )
-    headers = {
-        "Authorization": f"Bearer {login.json()['access_token']}"
-    }
 
     db.add(
         Departamento(
@@ -333,15 +433,10 @@ def test_empresa_solo_ve_sus_servicios(client, db):
 
 
 def test_empresa_solo_edita_servicios_propios(client, db):
-    datos_empresa = datos_usuario()
-    datos_empresa["correo_usuario"] = "empresa-crud@test.com"
-    datos_empresa["rol"] = "empresa"
-    registro = client.post(
-        "/api/v1/usuarios/auth/registro",
-        json=datos_empresa
+    id_usuario, headers = crear_usuario_empresa_test(
+        db,
+        "empresa-crud@test.com"
     )
-    assert registro.status_code == 201
-    id_usuario = registro.json()["id_usuario"]
 
     db.add(Departamento(
         id_departamento=1,
@@ -378,17 +473,6 @@ def test_empresa_solo_edita_servicios_propios(client, db):
         id_empresa="999999999"
     ))
     db.commit()
-
-    login = client.post(
-        "/api/v1/usuarios/auth/login",
-        json={
-            "correo_usuario": datos_empresa["correo_usuario"],
-            "contrasena_usuario": datos_empresa["contrasena_usuario"]
-        }
-    )
-    headers = {
-        "Authorization": f"Bearer {login.json()['access_token']}"
-    }
 
     actualizado = client.put(
         "/api/v1/servicios/10",

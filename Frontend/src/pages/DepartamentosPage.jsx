@@ -19,10 +19,13 @@ function DepartamentosPage() {
     }, [autenticado, navigate]);
 
     const [departamentos, setDepartamentos] = useState([]);
+    const [ciudades, setCiudades] = useState([]);
     const [cargando, setCargando] = useState(true);
     const [error, setError] = useState("");
 
     const [nombreDepartamento, setNombreDepartamento] = useState("");
+    const [nombreCiudad, setNombreCiudad] = useState("");
+    const [idDepartamentoCiudad, setIdDepartamentoCiudad] = useState("");
     const [enviando, setEnviando] = useState(false);
 
     useEffect(() => {
@@ -34,8 +37,12 @@ function DepartamentosPage() {
             setCargando(true);
             setError("");
 
-            const respuesta = await api.get("/departamentos/");
-            setDepartamentos(respuesta.data);
+            const [respuestaDepartamentos, respuestaCiudades] = await Promise.all([
+                api.get("/departamentos/"),
+                api.get("/ciudades/")
+            ]);
+            setDepartamentos(respuestaDepartamentos.data);
+            setCiudades(respuestaCiudades.data);
 
         } catch (err) {
             console.error("Error al cargar departamentos:", err);
@@ -76,6 +83,60 @@ function DepartamentosPage() {
 
         } finally {
             setEnviando(false);
+        }
+    };
+
+    const registrarCiudad = async (evento) => {
+        evento.preventDefault();
+        try {
+            setEnviando(true);
+            setError("");
+            await api.post("/ciudades/", {
+                nombre_ciudad: nombreCiudad,
+                id_departamento: Number(idDepartamentoCiudad)
+            });
+            setNombreCiudad("");
+            setIdDepartamentoCiudad("");
+            await cargarDepartamentos();
+        } catch (errorRegistro) {
+            setError(
+                errorRegistro.response?.data?.detail ||
+                "No se pudo registrar la ciudad."
+            );
+        } finally {
+            setEnviando(false);
+        }
+    };
+
+    const eliminarDepartamento = async (departamento) => {
+        if (!window.confirm(
+            `¿Eliminar el departamento ${departamento.nombre_departamento} y sus ciudades?`
+        )) return;
+        try {
+            await api.delete(`/departamentos/${departamento.id_departamento}`);
+            await cargarDepartamentos();
+        } catch (errorEliminar) {
+            setError(
+                errorEliminar.response?.data?.detail ||
+                "No se pudo eliminar el departamento."
+            );
+        }
+    };
+
+    const eliminarCiudad = async (ciudad) => {
+        if (!window.confirm(`¿Eliminar la ciudad ${ciudad.nombre_ciudad}?`)) {
+            return;
+        }
+        try {
+            await api.delete(`/ciudades/${ciudad.id_ciudad}`);
+            setCiudades((actuales) =>
+                actuales.filter((item) => item.id_ciudad !== ciudad.id_ciudad)
+            );
+        } catch (errorEliminar) {
+            setError(
+                errorEliminar.response?.data?.detail ||
+                "No se pudo eliminar la ciudad."
+            );
         }
     };
 
@@ -138,6 +199,51 @@ function DepartamentosPage() {
                     </div>
 
                     <div className="gestion-card">
+                        <div className="gestion-card-title">
+                            <span className="icono"><i className="bi bi-plus-lg"></i></span>
+                            <h3>Registrar ciudad</h3>
+                        </div>
+                        <form onSubmit={registrarCiudad}>
+                            <div className="gestion-field">
+                                <label htmlFor="nombre-ciudad">Nombre</label>
+                                <input
+                                    id="nombre-ciudad"
+                                    type="text"
+                                    value={nombreCiudad}
+                                    onChange={(evento) => setNombreCiudad(evento.target.value)}
+                                    required
+                                />
+                            </div>
+                            <div className="gestion-field">
+                                <label htmlFor="departamento-ciudad">Departamento</label>
+                                <select
+                                    id="departamento-ciudad"
+                                    value={idDepartamentoCiudad}
+                                    onChange={(evento) => setIdDepartamentoCiudad(evento.target.value)}
+                                    required
+                                >
+                                    <option value="">Selecciona un departamento</option>
+                                    {departamentos.map((departamento) => (
+                                        <option
+                                            key={departamento.id_departamento}
+                                            value={departamento.id_departamento}
+                                        >
+                                            {departamento.nombre_departamento}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+                            <button
+                                type="submit"
+                                className="gestion-btn-submit"
+                                disabled={enviando || departamentos.length === 0}
+                            >
+                                {enviando ? "Guardando..." : "Registrar ciudad"}
+                            </button>
+                        </form>
+                    </div>
+
+                    <div className="gestion-card">
                         <div className="gestion-list-header">
                             <div className="gestion-card-title" style={{ marginBottom: 0 }}>
                                 <span className="icono"><i className="bi bi-list-ul"></i></span>
@@ -183,6 +289,7 @@ function DepartamentosPage() {
                                         <tr>
                                             <th>ID</th>
                                             <th>Nombre</th>
+                                            <th>Acciones</th>
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -194,11 +301,72 @@ function DepartamentosPage() {
                                                     </span>
                                                 </td>
                                                 <td>{departamento.nombre_departamento}</td>
+                                                <td>
+                                                    <button
+                                                        type="button"
+                                                        className="gestion-btn-submit"
+                                                        onClick={() => eliminarDepartamento(departamento)}
+                                                    >
+                                                        Eliminar
+                                                    </button>
+                                                </td>
                                             </tr>
                                         ))}
                                     </tbody>
                                 </table>
                             </div>
+                        )}
+                    </div>
+
+                    <div className="gestion-card">
+                        <div className="gestion-list-header">
+                            <div className="gestion-card-title" style={{ marginBottom: 0 }}>
+                                <span className="icono"><i className="bi bi-list-ul"></i></span>
+                                <h3>Ciudades registradas</h3>
+                            </div>
+                            {!cargando && !error && (
+                                <span className="gestion-count">{ciudades.length}</span>
+                            )}
+                        </div>
+                        {!cargando && !error && ciudades.length === 0 ? (
+                            <div className="gestion-estado">
+                                <p>Todavía no hay ciudades registradas.</p>
+                            </div>
+                        ) : (
+                            !cargando && !error && (
+                                <div className="gestion-table-wrapper">
+                                    <table className="gestion-table">
+                                        <thead>
+                                            <tr>
+                                                <th>Ciudad</th>
+                                                <th>Departamento</th>
+                                                <th>Acciones</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {ciudades.map((ciudad) => (
+                                                <tr key={ciudad.id_ciudad}>
+                                                    <td>{ciudad.nombre_ciudad}</td>
+                                                    <td>
+                                                        {departamentos.find(
+                                                            (item) => item.id_departamento === ciudad.id_departamento
+                                                        )?.nombre_departamento || "No disponible"}
+                                                    </td>
+                                                    <td>
+                                                        <button
+                                                            type="button"
+                                                            className="gestion-btn-submit"
+                                                            onClick={() => eliminarCiudad(ciudad)}
+                                                        >
+                                                            Eliminar
+                                                        </button>
+                                                    </td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            )
                         )}
                     </div>
 

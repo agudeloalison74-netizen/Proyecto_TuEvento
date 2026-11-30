@@ -1160,9 +1160,34 @@
     border-radius: 15px 15px 0 0;
 }
 
-.company-image img {
+.company-image img,
+.company-logo-image {
     width: 100%;
     height: 100%;
-    object-fit: cover;
+    object-fit: contain;
     display: block;
+}
+
+.company-image .company-logo-image {
+    padding: 18px;
+    background: #fff;
+}
+
+.company-image .company-logo-image.image-load-error,
+.company-image .company-logo-image.image-loading {
+    display: grid;
+    place-items: center;
+    color: #756b80;
+    background: #f7f5fb;
+}
+
+.company-logo-placeholder {
+    display: grid;
+    width: 100%;
+    height: 100%;
+    place-items: center;
+    color: #6c2bd9;
+    background: #f0e7fc;
+    font-size: 64px;
+    font-weight: 800;
 }

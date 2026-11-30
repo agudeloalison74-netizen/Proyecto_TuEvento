@@ -2,7 +2,10 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 
+import AuthenticatedImage from "../components/AuthenticatedImage";
 import api from "../services/api";
+import { listarResenasPublicas } from "../services/resenaService";
+import { guardarEventoSeleccionado } from "../services/carritoService";
 import "../styles/empresas.css";
 
 function DetalleEmpresa() {
@@ -12,9 +15,19 @@ function DetalleEmpresa() {
 
     const empresa = location.state?.empresa;
     const idEmpresa = empresa?.id_empresa || empresa?.id;
+    const autenticado =
+        localStorage.getItem("usuarioAutenticado") === "true";
+    let rolActual = "";
+    try {
+        rolActual = JSON.parse(localStorage.getItem("usuario") || "null")
+            ?.rol?.toLowerCase() || "";
+    } catch {
+        rolActual = "";
+    }
     const [eventos, setEventos] = useState([]);
     const [muestras, setMuestras] = useState([]);
     const [categorias, setCategorias] = useState([]);
+    const [resenas, setResenas] = useState([]);
     const [errorPortafolio, setErrorPortafolio] = useState("");
 
     useEffect(() => {
@@ -28,11 +41,13 @@ function DetalleEmpresa() {
                 const [
                     respuestaEventos,
                     respuestaMuestras,
-                    respuestaCategorias
+                    respuestaCategorias,
+                    resenasPublicas
                 ] = await Promise.all([
                     api.get("/eventos/"),
                     api.get("/muestras/"),
-                    api.get("/categorias/")
+                    api.get("/categorias/"),
+                    listarResenasPublicas(idEmpresa)
                 ]);
                 if (!activa) {
                     return;
@@ -53,6 +68,7 @@ function DetalleEmpresa() {
                     )
                 );
                 setCategorias(respuestaCategorias.data);
+                setResenas(resenasPublicas);
             } catch (errorCarga) {
                 if (activa) {
                     setErrorPortafolio(
@@ -118,6 +134,63 @@ function DetalleEmpresa() {
 
     };
 
+    const handleContactar = () => {
+        const usuarioAutenticado =
+            localStorage.getItem("usuarioAutenticado") === "true";
+        let usuario = null;
+        try {
+            usuario = JSON.parse(localStorage.getItem("usuario") || "null");
+        } catch {
+            usuario = null;
+        }
+
+        if (!usuarioAutenticado || usuario?.rol?.toLowerCase() !== "cliente") {
+            navigate("/login");
+            return;
+        }
+
+        navigate(
+            `/cliente/actividad?empresa=${encodeURIComponent(idEmpresa)}`
+        );
+    };
+
+    const handleSeleccionarEvento = (evento) => {
+        if (!evento.servicios?.length) {
+            setErrorPortafolio(
+                "Este evento todavía no tiene servicios asociados."
+            );
+            return;
+        }
+
+        const eventoParaCarrito = {
+            ...evento,
+            nombre_empresa: empresa.nombre,
+            servicios: evento.servicios
+        };
+        if (!autenticado) {
+            localStorage.setItem(
+                "eventoPendiente",
+                JSON.stringify(eventoParaCarrito)
+            );
+            navigate("/login");
+            return;
+        }
+        if (rolActual !== "cliente") {
+            setErrorPortafolio("Inicia sesión con una cuenta de cliente para elegir este evento.");
+            return;
+        }
+
+        try {
+            guardarEventoSeleccionado(eventoParaCarrito);
+            navigate("/mi-evento");
+        } catch (errorCarrito) {
+            setErrorPortafolio(
+                errorCarrito.message ||
+                "No se pudo agregar el evento a tu selección."
+            );
+        }
+    };
+
     return (
 
         <div className="empresa-detail-page">
@@ -137,11 +210,21 @@ function DetalleEmpresa() {
 
                         <div className="col-lg-5">
 
-                            <img
-                                src={empresa.imagen}
-                                alt={empresa.nombre}
-                                className="empresa-detail-image"
-                            />
+                            {empresa.logo_url ? (
+                                <AuthenticatedImage
+                                    url={empresa.logo_url}
+                                    alt={`Logo de ${empresa.nombre}`}
+                                    className="empresa-detail-image"
+                                />
+                            ) : (
+                                <div
+                                    className="empresa-detail-image empresa-logo-placeholder"
+                                    role="img"
+                                    aria-label={`Logo no cargado para ${empresa.nombre}`}
+                                >
+                                    {empresa.nombre?.slice(0, 1).toUpperCase() || "E"}
+                                </div>
+                            )}
 
                         </div>
 
@@ -164,6 +247,16 @@ function DetalleEmpresa() {
                                 <p className="empresa-detail-description">
                                     {empresa.descripcion}
                                 </p>
+
+                                {(!autenticado || rolActual === "cliente") && (
+                                    <button
+                                        type="button"
+                                        className="btn btn-outline-primary"
+                                        onClick={handleContactar}
+                                    >
+                                        Contactar empresa
+                                    </button>
+                                )}
 
                                 <hr />
 
@@ -237,6 +330,28 @@ function DetalleEmpresa() {
                                                     )?.nombre_categoria}
                                                 </p>
                                                 <p>{evento.descripcion_evento}</p>
+                                                <div className="empresa-public-evento-servicios">
+                                                    <strong>Servicios incluidos</strong>
+                                                    {evento.servicios?.length ? (
+                                                        <ul>
+                                                            {evento.servicios.map((servicio) => (
+                                                                <li key={servicio.id_servicio}>
+                                                                    {servicio.nombre_servicio}
+                                                                </li>
+                                                            ))}
+                                                        </ul>
+                                                    ) : (
+                                                        <p>La empresa aún no ha asociado servicios.</p>
+                                                    )}
+                                                </div>
+                                                <button
+                                                    type="button"
+                                                    className="btn btn-primary"
+                                                    disabled={!evento.servicios?.length}
+                                                    onClick={() => handleSeleccionarEvento(evento)}
+                                                >
+                                                    Elegir este evento
+                                                </button>
                                             </article>
                                         ))}
                                         {muestras.map((muestra) => (
@@ -245,17 +360,64 @@ function DetalleEmpresa() {
                                                 key={muestra.id_muestra}
                                             >
                                                 {muestra.url && (
-                                                    <img
-                                                        src={muestra.url}
-                                                        alt={muestra.descripcion_muestra || "Trabajo realizado"}
+                                                    <AuthenticatedImage
+                                                        className="empresa-public-muestra-imagen"
+                                                        url={muestra.url}
+                                                        alt="Fotografía de un trabajo realizado"
                                                     />
                                                 )}
+                                                <h3>
+                                                    {empresa.servicios?.find(
+                                                        (servicio) =>
+                                                            servicio.id_servicio === muestra.id_servicio
+                                                    )?.nombre_servicio || "Servicio"}
+                                                    {muestra.id_evento && (
+                                                        <> · {eventos.find(
+                                                            (evento) =>
+                                                                evento.id_evento === muestra.id_evento
+                                                        )?.nombre_evento || "Evento realizado"}</>
+                                                    )}
+                                                </h3>
                                                 <p>{muestra.descripcion_muestra}</p>
                                             </article>
                                         ))}
                                     </div>
                                     {!errorPortafolio && eventos.length === 0 && muestras.length === 0 && (
                                         <p>Esta empresa aún no ha publicado eventos o trabajos.</p>
+                                    )}
+                                </section>
+
+                                <section className="empresa-public-resenas mt-5">
+                                    <h2>Opiniones de clientes</h2>
+                                    {resenas.length === 0 ? (
+                                        <p>Aún no hay reseñas aprobadas para esta empresa.</p>
+                                    ) : (
+                                        resenas.map((resena) => (
+                                            <article
+                                                className="empresa-public-resena"
+                                                key={resena.id_resena}
+                                            >
+                                                <div className="empresa-public-resena-heading">
+                                                    <h3>{resena.nombre_servicio}</h3>
+                                                    <span aria-label={`${resena.calificacion} de 5 estrellas`}>
+                                                        {"★".repeat(resena.calificacion || 0)}
+                                                        {"☆".repeat(5 - (resena.calificacion || 0))}
+                                                    </span>
+                                                </div>
+                                                <p>{resena.descripcion_resena}</p>
+                                                <small>
+                                                    {resena.nombre_cliente} · {new Date(
+                                                        `${resena.fecha_resena}T00:00:00`
+                                                    ).toLocaleDateString("es-CO")}
+                                                </small>
+                                                {resena.respuesta_empresa && (
+                                                    <p>
+                                                        <strong>Respuesta de la empresa:</strong>{" "}
+                                                        {resena.respuesta_empresa}
+                                                    </p>
+                                                )}
+                                            </article>
+                                        ))
                                     )}
                                 </section>
 

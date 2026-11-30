@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.models.usuario import Usuario
 from app.models.recuperacion_contrasena import RecuperacionContrasena
+from app.models.alerta_seguridad import AlertaSeguridad
 
 from app.schemas.usuario_schema import UsuarioCreate, UsuarioPerfilUpdate
 
@@ -31,6 +32,7 @@ from app.utils.security import (
     create_access_token
 )
 from app.utils.email import enviar_correo
+from app.utils.auditoria import registrar_auditoria
 
 
 logger = logging.getLogger(__name__)
@@ -370,6 +372,13 @@ def actualizar_perfil_usuario(
     usuario = obtener_usuario(db, id_usuario)
 
     if not usuario:
+        registrar_auditoria(
+            db,
+            0,
+            "LOGIN_FALLIDO",
+            "usuario/auth/login",
+            "Correo inexistente"
+        )
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Usuario no encontrado"
@@ -491,7 +500,7 @@ def registrar_usuario(
             datos.contrasena_usuario
         ),
 
-        rol=datos.rol
+        rol="cliente"
     )
 
     # -----------------------------------------------------
@@ -574,6 +583,13 @@ def autenticar_usuario(
         datos.contrasena_usuario,
         usuario.contrasena_usuario
     ):
+        registrar_auditoria(
+            db,
+            usuario.id_usuario,
+            "LOGIN_FALLIDO",
+            "usuario/auth/login",
+            "Credenciales incorrectas"
+        )
         usuario.intentos_login = (
             (usuario.intentos_login or 0) + 1
         )
@@ -582,6 +598,20 @@ def autenticar_usuario(
             usuario.bloqueado_hasta = (
                 ahora + timedelta(minutes=15)
             )
+            db.commit()
+            registrar_auditoria(
+                db,
+                usuario.id_usuario,
+                "CUENTA_BLOQUEADA",
+                "usuario/auth/login",
+                "Bloqueada por intentos fallidos"
+            )
+            db.add(AlertaSeguridad(
+                tipo="INTENTOS_FALLIDOS",
+                descripcion="La cuenta fue bloqueada por intentos fallidos.",
+                usuario=str(usuario.correo_usuario),
+                fecha_hora=ahora
+            ))
             db.commit()
             raise HTTPException(
                 status_code=status.HTTP_423_LOCKED,
@@ -602,6 +632,14 @@ def autenticar_usuario(
             datos.contrasena_usuario
         )
         db.commit()
+
+    registrar_auditoria(
+        db,
+        usuario.id_usuario,
+        "LOGIN_EXITOSO",
+        "usuario/auth/login",
+        "Inicio de sesión exitoso"
+    )
 
     # -----------------------------------------------------
     # CREAR TOKEN JWT

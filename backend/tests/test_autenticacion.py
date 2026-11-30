@@ -1,5 +1,7 @@
 import re
 
+import pytest
+
 from app.models.usuario import Usuario
 from app.utils.security import decode_access_token, password_needs_rehash
 
@@ -13,6 +15,62 @@ def datos_usuario():
         "contrasena_usuario": "Evento#2026",
         "rol": "Cliente"
     }
+
+
+def test_restaurar_contrasena_no_requiere_sesion(client, db):
+    import time
+
+    from app.controllers.usuario_controller import _hash_codigo
+    from app.models.recuperacion_contrasena import RecuperacionContrasena
+
+    datos = datos_usuario()
+    respuesta = client.post(
+        "/api/v1/usuarios/auth/restablecer-contrasena",
+        json={
+            "correo_usuario": datos["correo_usuario"],
+            "codigo": "123456",
+            "contrasena_nueva": "NuevaClave#2026"
+        }
+    )
+    assert respuesta.status_code == 400
+    assert respuesta.json()["detail"] == (
+        "El código no es válido o ya venció."
+    )
+
+    registro = client.post(
+        "/api/v1/usuarios/auth/registro",
+        json=datos
+    )
+    assert registro.status_code == 201
+    db.add(RecuperacionContrasena(
+        correo_usuario=datos["correo_usuario"],
+        codigo_hash=_hash_codigo(datos["correo_usuario"], "123456"),
+        expira_en=time.time() + 300,
+        intentos=0
+    ))
+    db.commit()
+
+    restablecida = client.post(
+        "/api/v1/usuarios/auth/restablecer-contrasena",
+        json={
+            "correo_usuario": datos["correo_usuario"],
+            "codigo": "123456",
+            "contrasena_nueva": "NuevaClave#2026"
+        }
+    )
+
+    assert restablecida.status_code == 200
+    assert restablecida.json()["mensaje"] == (
+        "La contraseña se cambió correctamente."
+    )
+    login = client.post(
+        "/api/v1/usuarios/auth/login",
+        json={
+            "correo_usuario": datos["correo_usuario"],
+            "contrasena_usuario": "NuevaClave#2026"
+        }
+    )
+    assert login.status_code == 200
 
 
 # CP-AUT-01: Registro exitoso
@@ -29,6 +87,20 @@ def test_registro_exitoso(client):
 
     assert datos["correo_usuario"] == "laura.qa@test.com"
     assert datos["nombre_usuario"] == "Laura"
+    assert datos["rol"] == "cliente"
+
+
+@pytest.mark.parametrize("rol", ["empresa", "admin", "administrador"])
+def test_registro_publico_rechaza_roles_privilegiados(client, rol):
+    usuario = datos_usuario()
+    usuario["rol"] = rol
+
+    respuesta = client.post(
+        "/api/v1/usuarios/auth/registro",
+        json=usuario
+    )
+
+    assert respuesta.status_code == 422
 
 
 # CP-AUT-02: Registro con correo duplicado
@@ -79,7 +151,7 @@ def test_login_exitoso(client):
     assert payload["apellido_usuario"] == usuario["apellido_usuario"]
 
 
-def test_registro_guarda_bcrypt_y_migra_texto_plano(client, db):
+def test_registro_guarda_bcrypt_y_rechaza_texto_plano_existente(client, db):
     usuario = datos_usuario()
     usuario["correo_usuario"] = "bcrypt@test.com"
 
@@ -105,9 +177,7 @@ def test_registro_guarda_bcrypt_y_migra_texto_plano(client, db):
             "contrasena_usuario": usuario["contrasena_usuario"]
         }
     )
-    assert login.status_code == 200
-    db.refresh(registro)
-    assert registro.contrasena_usuario.startswith("$2")
+    assert login.status_code == 401
 
 
 # CP-AUT-05: Inicio de sesión con credenciales incorrectas
@@ -215,6 +285,16 @@ def test_recuperacion_envia_codigo_y_contrasena_temporal(
         }
     )
     assert login.status_code == 200
+
+    cambio_sin_token = client.put(
+        "/api/v1/usuarios/me/contrasena",
+        json={
+            "contrasena_actual": contrasena_temporal,
+            "contrasena_nueva": "NuevaClave#2026"
+        }
+    )
+    assert cambio_sin_token.status_code == 401
+    assert cambio_sin_token.json()["detail"] == "Not authenticated"
 
     cambio = client.put(
         "/api/v1/usuarios/me/contrasena",

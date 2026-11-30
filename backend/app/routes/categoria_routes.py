@@ -6,6 +6,7 @@ from app.controllers.categoria_controller import (
     obtener_categorias,
     obtener_categoria,
     crear_categoria,
+    actualizar_categoria,
     eliminar_categoria
 )
 from app.utils.security import get_admin_user
@@ -73,6 +74,25 @@ def registrar_categoria(
             detail="La categoría ya existe"
         )
     return categoria_creada
+
+
+@router.put(
+    "/{id_categoria}",
+    response_model=CategoriaResponse
+)
+def actualizar_categoria_route(
+    id_categoria: int,
+    datos: CategoriaCreate,
+    db: Session = Depends(get_db),
+    _usuario_actual: dict = Depends(get_admin_user)
+):
+    categoria, error = actualizar_categoria(db, id_categoria, datos)
+    if error:
+        raise HTTPException(
+            status_code=404 if error == "Categoría no encontrada" else 400,
+            detail=error
+        )
+    return categoria
 
 # =========================================================
 # ELIMINAR CATEGORÍA

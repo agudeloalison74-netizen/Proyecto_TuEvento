@@ -66,7 +66,11 @@
 }
 
 .admin-welcome {
-    margin-bottom: 26px;
+    margin-bottom: 24px;
+    padding: 28px 30px;
+    border: 1px solid #eee5f8;
+    border-radius: 16px;
+    background: linear-gradient(120deg, #fff 20%, #f0e7fc 100%);
 }
 
 .admin-eyebrow {
@@ -85,11 +89,12 @@
 .admin-welcome p {
     margin: 0;
     color: #6d6475;
+    line-height: 1.6;
 }
 
 .admin-summary {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
     gap: 18px;
     margin-bottom: 32px;
 }
@@ -103,6 +108,12 @@
     border-radius: 14px;
     background: #fff;
     box-shadow: 0 8px 24px rgba(48, 36, 61, 0.05);
+    transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.admin-summary-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 12px 28px rgba(48, 36, 61, 0.09);
 }
 
 .admin-summary-icon {
@@ -153,6 +164,36 @@
     font-weight: 750;
 }
 
+.admin-management-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+}
+
+.admin-create-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border: 1px solid var(--morado-principal);
+    border-radius: 9px;
+    padding: 10px 15px;
+    color: #fff;
+    background: var(--morado-principal);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: 0.2s ease;
+}
+
+.admin-create-button:hover {
+    border-color: #5420aa;
+    background: #5420aa;
+}
+
 .admin-refresh:disabled {
     opacity: 0.6;
     cursor: wait;
@@ -160,13 +201,16 @@
 
 .admin-tabs {
     display: flex;
+    overflow-x: auto;
     gap: 8px;
     padding: 0 26px;
     border-bottom: 1px solid #eee5f8;
+    scrollbar-width: thin;
 }
 
 .admin-tabs button {
     display: inline-flex;
+    flex: 0 0 auto;
     align-items: center;
     gap: 8px;
     padding: 13px 15px;
@@ -221,6 +265,10 @@
     border-bottom: 0;
 }
 
+.admin-table tbody tr:hover {
+    background: #fcfaff;
+}
+
 .admin-role {
     display: inline-block;
     padding: 4px 9px;
@@ -230,6 +278,16 @@
     font-size: 12px;
     font-weight: 700;
     text-transform: capitalize;
+}
+
+.admin-role.approved {
+    color: #276749;
+    background: #e6f4ea;
+}
+
+.admin-role.pending {
+    color: #825a10;
+    background: #fff3cd;
 }
 
 .admin-actions {
@@ -271,7 +329,67 @@
 }
 
 .admin-message.error {
+    border-left: 3px solid #b42318;
+    background: #fff5f4;
     color: #b42318;
+}
+
+.admin-message.success {
+    border-left: 3px solid #276749;
+    background: #edf8f0;
+    color: #276749;
+}
+
+.admin-category-form {
+    display: grid;
+    grid-template-columns: minmax(180px, 1fr) minmax(220px, 1.5fr) auto;
+    align-items: end;
+    gap: 14px;
+    padding: 20px 24px;
+    border-bottom: 1px solid #eee5f8;
+    background: #fcfaff;
+}
+
+.admin-category-form label {
+    display: grid;
+    gap: 7px;
+    color: #50465b;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.admin-category-form input {
+    width: 100%;
+    min-height: 42px;
+    padding: 9px 11px;
+    border: 1px solid #ddd6e7;
+    border-radius: 8px;
+    color: #30243d;
+    background: #fff;
+    font: inherit;
+    font-weight: 400;
+}
+
+.admin-category-form button {
+    display: inline-flex;
+    min-height: 42px;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 9px 13px;
+    border: 1px solid var(--morado-principal);
+    border-radius: 8px;
+    color: #fff;
+    background: var(--morado-principal);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.admin-category-form button:disabled {
+    opacity: 0.6;
+    cursor: wait;
 }
 
 .admin-empty {
@@ -304,10 +422,35 @@
     font-size: 25px;
 }
 
+.admin-modal-description {
+    margin: -12px 0 18px;
+    color: #756b80;
+    font-size: 14px;
+    line-height: 1.5;
+}
+
 .admin-modal-error {
     margin: -10px 0 16px;
     color: #b42318;
     font-size: 13px;
+}
+
+.admin-registration-success {
+    display: grid;
+    gap: 18px;
+}
+
+.admin-registration-success p {
+    margin: 0;
+    padding: 14px;
+    border-radius: 9px;
+    color: #276749;
+    background: #edf8f0;
+    line-height: 1.5;
+}
+
+.admin-registration-success .admin-save {
+    justify-self: end;
 }
 
 .admin-modal-close {
@@ -346,6 +489,7 @@
     font-weight: 400;
 }
 
+.admin-category-form input:focus,
 .admin-modal input:focus {
     outline: 2px solid #d6c1f3;
     border-color: var(--morado-principal);
@@ -390,10 +534,272 @@
     cursor: wait;
 }
 
+button:focus-visible,
+a:focus-visible,
+.admin-filter input:focus-visible,
+.admin-filter select:focus-visible {
+    outline: 3px solid #d6c1f3;
+    outline-offset: 2px;
+}
+
+.admin-moderation-content {
+    display: grid;
+    gap: 28px;
+    padding: 22px 26px 26px;
+}
+
+.admin-moderation-section {
+    display: grid;
+    gap: 16px;
+}
+
+.admin-moderation-heading {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 18px;
+}
+
+.admin-moderation-heading h3 {
+    margin: 5px 0 0;
+    font-size: 19px;
+}
+
+.admin-filter,
+.admin-rejection-field {
+    display: grid;
+    gap: 7px;
+    color: #50465b;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.admin-filter select,
+.admin-filter input,
+.admin-rejection-field textarea {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid #ddd6e7;
+    border-radius: 8px;
+    color: #30243d;
+    background: #fff;
+    font: inherit;
+}
+
+.admin-filter select {
+    min-width: 180px;
+}
+
+.admin-filter input {
+    min-width: 260px;
+}
+
+.admin-rejection-field textarea {
+    resize: vertical;
+}
+
+.admin-moderation-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 18px;
+}
+
+.admin-moderation-card {
+    overflow: hidden;
+    border: 1px solid #eee5f8;
+    border-radius: 14px;
+    background: #fff;
+    box-shadow: 0 8px 24px rgba(48, 36, 61, 0.05);
+}
+
+.admin-moderation-image,
+.admin-moderation-image-placeholder {
+    display: grid;
+    width: 100%;
+    height: 210px;
+    place-items: center;
+    color: #756b80;
+    background: #f7f5fb;
+    object-fit: cover;
+}
+
+.admin-moderation-image.image-load-error,
+.admin-moderation-image.image-loading {
+    color: #756b80;
+    object-fit: contain;
+}
+
+.admin-moderation-details {
+    display: grid;
+    gap: 10px;
+    padding: 18px;
+}
+
+.admin-moderation-details p {
+    margin: 0;
+    color: #62566f;
+    font-size: 14px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+.admin-moderation-title {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.admin-moderation-title h4 {
+    margin: 0;
+    font-size: 17px;
+}
+
+.admin-moderation-status {
+    flex: 0 0 auto;
+    padding: 4px 9px;
+    border-radius: 20px;
+    color: #514266;
+    background: #f0e7fc;
+    font-size: 11px;
+    font-weight: 800;
+}
+
+.admin-moderation-status.aprobado {
+    color: #276749;
+    background: #e6f4ea;
+}
+
+.admin-moderation-status.rechazado {
+    color: #b42318;
+    background: #fcebea;
+}
+
+.admin-rejection-reason {
+    padding: 10px;
+    border-radius: 8px;
+    background: #fcebea;
+}
+
+.admin-moderation-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 4px;
+}
+
+.admin-approve,
+.admin-reject {
+    padding: 9px 13px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.admin-approve {
+    color: #fff;
+    background: var(--morado-principal);
+}
+
+.admin-reject {
+    color: #b42318;
+    border-color: #e8b4af;
+    background: #fff;
+}
+
+.admin-approve:disabled,
+.admin-reject:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.admin-locations {
+    display: grid;
+    gap: 24px;
+    padding: 22px 26px 26px;
+}
+
+.admin-locations-forms,
+.admin-locations-tables {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+}
+
+.admin-location-form {
+    display: grid;
+    align-content: start;
+    gap: 14px;
+    padding: 20px;
+    border: 1px solid #eee5f8;
+    border-radius: 12px;
+    background: #fcfaff;
+}
+
+.admin-location-form h3,
+.admin-locations-tables h3 {
+    margin: 0;
+    font-size: 17px;
+}
+
+.admin-location-form label {
+    display: grid;
+    gap: 7px;
+    color: #50465b;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.admin-location-form input,
+.admin-location-form select {
+    width: 100%;
+    min-height: 42px;
+    padding: 9px 11px;
+    border: 1px solid #ddd6e7;
+    border-radius: 8px;
+    color: #30243d;
+    background: #fff;
+    font: inherit;
+}
+
+.admin-location-form button {
+    justify-self: start;
+    padding: 10px 14px;
+    border: 1px solid var(--morado-principal);
+    border-radius: 8px;
+    color: #fff;
+    background: var(--morado-principal);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.admin-location-form button:disabled {
+    opacity: 0.6;
+    cursor: wait;
+}
+
+.admin-locations-tables > div {
+    min-width: 0;
+}
+
+.admin-locations-tables .admin-table {
+    min-width: 0;
+    margin-top: 10px;
+}
+
 @media (max-width: 640px) {
     .admin-content {
         width: min(100% - 32px, 1180px);
         padding-top: 32px;
+    }
+
+    .admin-welcome {
+        padding: 23px 20px;
     }
 
     .admin-header {
@@ -405,9 +811,51 @@
         grid-template-columns: 1fr;
     }
 
+    .admin-locations {
+        padding: 18px 14px;
+    }
+
+    .admin-locations-forms,
+    .admin-locations-tables {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
     .admin-management-heading {
         align-items: flex-start;
         padding: 20px 16px 16px;
+    }
+
+    .admin-management-actions {
+        align-items: stretch;
+        flex-direction: column-reverse;
+    }
+
+    .admin-management-actions > button {
+        width: 100%;
+    }
+
+    .admin-category-form {
+        grid-template-columns: minmax(0, 1fr);
+        padding: 18px 14px;
+    }
+
+    .admin-category-form button {
+        justify-self: start;
+    }
+
+    .admin-modal {
+        max-height: calc(100vh - 40px);
+        overflow-y: auto;
+        padding: 26px 20px;
+    }
+
+    .admin-moderation-content {
+        padding: 18px 14px;
+    }
+
+    .admin-moderation-heading {
+        align-items: stretch;
+        flex-direction: column;
     }
 
     .admin-tabs {
@@ -415,9 +863,8 @@
     }
 
     .admin-tabs button {
-        flex: 1;
         justify-content: center;
-        padding: 12px 6px;
+        padding: 12px 10px;
         font-size: 12px;
     }
 

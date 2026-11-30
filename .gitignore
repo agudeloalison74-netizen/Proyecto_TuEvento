@@ -1,4 +1,37 @@
-backend/.env
-backend/venv/
+# Environment files can contain credentials.
+.env
+*.env
+**/.env
+**/*.env
+
+# Local Python and JavaScript environments.
+.venv/
+venv/
+...venv/
+**/.venv/
+**/venv/
+node_modules/
+**/node_modules/
+
+# Generated Python, test, and build artifacts.
 __pycache__/
-*.pyc
+**/__pycache__/
+.pytest_cache/
+**/.pytest_cache/
+.coverage
+**/.coverage
+*.coverage
+*.py[cod]
+dist/
+**/dist/
+build/
+**/build/
+
+# Generated user uploads and local backups.
+uploads/
+**/uploads/
+backups/
+**/backups/
+*.zip
+database-backup-*/
+respaldos/

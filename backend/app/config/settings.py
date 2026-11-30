@@ -25,6 +25,8 @@ SECRET_KEY = os.getenv("SECRET_KEY")
 
 if not SECRET_KEY:
     raise ValueError("Falta la variable SECRET_KEY")
+if len(SECRET_KEY.strip()) < 32:
+    raise ValueError("SECRET_KEY debe tener al menos 32 caracteres")
 
 
 # =========================================================

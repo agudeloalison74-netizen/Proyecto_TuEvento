@@ -43,6 +43,7 @@ from app.models.servicio_reserva import ServicioReserva  # noqa: F401
 from app.models.suscripcion import Suscripcion  # noqa: F401
 from app.models.usuario import Usuario  # noqa: F401
 from app.models.bitacora_auditoria import BitacoraAuditoria  # noqa: F401
+from app.models.alerta_seguridad import AlertaSeguridad  # noqa: F401
 
 
 from app.config.database import engine
@@ -132,109 +133,52 @@ async def manejar_error_interno(
 # CORS
 # =========================================================
 
+import os
+
+origenes_configurados = os.getenv("CORS_ORIGINS")
+
+if origenes_configurados:
+    origenes_permitidos = [
+        origen.strip()
+        for origen in origenes_configurados.split(",")
+        if origen.strip()
+    ]
+else:
+    origenes_permitidos = [
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+        "http://localhost:3001",
+        "http://127.0.0.1:3001",
+        "http://localhost:5173",
+        "http://127.0.0.1:5173"
+    ]
+
 app.add_middleware(
     CORSMiddleware,
-
-    allow_origins=[
-       "http://localhost:3000",
-       "http://127.0.0.1:3000",
-       "http://localhost:3001",
-       "http://127.0.0.1:3001",
-       "http://localhost:5173",
-       "http://127.0.0.1:5173"
-    ],
-
+    allow_origins=origenes_permitidos,
     allow_credentials=True,
-
     allow_methods=["*"],
-
     allow_headers=["*"],
 )
 
-app.include_router(
-    categoria_router,
-    prefix="/api/v1"
-)
-
-app.include_router(
-    usuario_router,
-    prefix="/api/v1"
-)
-
-app.include_router(
-    departamento_router,
-    prefix="/api/v1"
-)
-
-app.include_router(
-    ciudad_router,
-    prefix="/api/v1"
-)
-
-app.include_router(
-    empresa_router,
-    prefix="/api/v1"
-)
-
-app.include_router(
-    servicio_router,
-    prefix="/api/v1"
-)
-
-app.include_router(
-    evento_router,
-    prefix="/api/v1"
-)
-
-app.include_router(
-    disponibilidad_router,
-    prefix="/api/v1"
-)
-
-app.include_router(
-    muestra_router,
-    prefix="/api/v1"
-)
-
-app.include_router(
-    reserva_router,
-    prefix="/api/v1"
-)
-
-app.include_router(
-    resena_router,
-    prefix="/api/v1"
-)
-
-app.include_router(
-    servicio_evento_router,
-    prefix="/api/v1"
-)
-
-app.include_router(
-    servicio_reserva_router,
-    prefix="/api/v1"
-)
-
-app.include_router(
-    extras_router,
-    prefix="/api/v1"
-)
-
-app.include_router(
-    auditoria_router,
-    prefix="/api/v1"
-)
-
-app.include_router(
-    admin_etapa3_router,
-    prefix="/api/v1/admin"
-)
-
-app.include_router(
-    permiso_router,
-    prefix="/api/v1"
-)
+# Registro de rutas de la API
+app.include_router(categoria_router, prefix="/api/v1")
+app.include_router(usuario_router, prefix="/api/v1")
+app.include_router(departamento_router, prefix="/api/v1")
+app.include_router(ciudad_router, prefix="/api/v1")
+app.include_router(empresa_router, prefix="/api/v1")
+app.include_router(servicio_router, prefix="/api/v1")
+app.include_router(evento_router, prefix="/api/v1")
+app.include_router(disponibilidad_router, prefix="/api/v1")
+app.include_router(muestra_router, prefix="/api/v1")
+app.include_router(reserva_router, prefix="/api/v1")
+app.include_router(resena_router, prefix="/api/v1")
+app.include_router(servicio_evento_router, prefix="/api/v1")
+app.include_router(servicio_reserva_router, prefix="/api/v1")
+app.include_router(extras_router, prefix="/api/v1")
+app.include_router(auditoria_router, prefix="/api/v1")
+app.include_router(admin_etapa3_router, prefix="/api/v1/admin")
+app.include_router(permiso_router, prefix="/api/v1")
 
 # =========================================================
 # RUTA PRINCIPAL

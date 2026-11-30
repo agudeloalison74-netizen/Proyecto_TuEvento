@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from app.config.database import get_db
@@ -16,7 +16,8 @@ from app.controllers.reserva_controller import (
     obtener_reservas_cliente,
     obtener_solicitudes_empresa,
     actualizar_estado_reserva,
-    eliminar_reserva
+    eliminar_reserva,
+    obtener_fechas_ocupadas
 )
 
 from app.schemas.reserva_schema import (
@@ -81,6 +82,20 @@ def listar_solicitudes_empresa(
     return obtener_solicitudes_empresa(
         db,
         _id_usuario_actual(usuario_actual)
+    )
+
+
+@router.get(
+    "/fechas-ocupadas",
+    response_model=list[dict]
+)
+def listar_fechas_ocupadas(
+    id_servicio: list[int] = Query(..., min_length=1, max_length=100),
+    db: Session = Depends(get_db)
+):
+    return obtener_fechas_ocupadas(
+        db,
+        list(dict.fromkeys(id_servicio))
     )
 
 
