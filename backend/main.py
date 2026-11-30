@@ -161,6 +161,25 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# Registro de rutas de la API
+app.include_router(categoria_router, prefix="/api/v1")
+app.include_router(usuario_router, prefix="/api/v1")
+app.include_router(departamento_router, prefix="/api/v1")
+app.include_router(ciudad_router, prefix="/api/v1")
+app.include_router(empresa_router, prefix="/api/v1")
+app.include_router(servicio_router, prefix="/api/v1")
+app.include_router(evento_router, prefix="/api/v1")
+app.include_router(disponibilidad_router, prefix="/api/v1")
+app.include_router(muestra_router, prefix="/api/v1")
+app.include_router(reserva_router, prefix="/api/v1")
+app.include_router(resena_router, prefix="/api/v1")
+app.include_router(servicio_evento_router, prefix="/api/v1")
+app.include_router(servicio_reserva_router, prefix="/api/v1")
+app.include_router(extras_router, prefix="/api/v1")
+app.include_router(auditoria_router, prefix="/api/v1")
+app.include_router(admin_etapa3_router, prefix="/api/v1/admin")
+app.include_router(permiso_router, prefix="/api/v1")
+
 # =========================================================
 # RUTA PRINCIPAL
 # =========================================================
