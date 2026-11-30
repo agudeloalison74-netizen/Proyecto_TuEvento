@@ -7,7 +7,9 @@
 3. Windows: ejecutar `.\scripts\setup.ps1`.
 4. Linux/macOS: ejecutar `./scripts/setup.sh`.
 5. Crear la base PostgreSQL `tuevento` o usar Docker Compose.
-6. Configurar el `.env` generado y cambiar cualquier contraseña SMTP.
+6. Completar `SMTP_USER` y `SMTP_PASSWORD` en `.env`; con Gmail, usar una
+   contraseña de aplicación (no la contraseña normal). Reiniciar el backend
+   después de guardar cambios en `.env`.
 7. Ejecutar el backend: `cd backend && py -m uvicorn main:app --reload`.
 8. Ejecutar el frontend: `cd Frontend && npm run dev`.
 9. Ejecutar pruebas: `cd backend && py -m pytest --cov=app`.
@@ -200,6 +202,13 @@ inicio de sesión. Las cuentas empresariales también consultan los datos de su
 empresa y sus servicios publicados; al volver a `/`, conservan su inicio
 empresarial en lugar de ver la portada de clientes.
 
+Desde el portal empresarial se puede subir el logo que aparece en las tarjetas
+públicas y vincular cada evento publicado con servicios propios. El cliente
+puede elegir uno de esos eventos y quitar del carrito los servicios que no
+necesita. El calendario deshabilita por servicio los días con solicitudes
+pendientes o reservas aceptadas; una solicitud rechazada libera ese día.
+Administración también permite crear departamentos y ciudades desde su panel.
+
 # 🔌 Comunicación Frontend - Backend
 
 El Frontend y el Backend son proyectos independientes, pero se comunican mediante una API REST.
@@ -282,49 +291,37 @@ está ocupado, Vite mostrará un error en lugar de cambiar silenciosamente a otr
 
 # 🗄️ Base de datos
 
-TuEvento usa PostgreSQL. Para instalar el esquema completo vigente en un
-computador nuevo, instala PostgreSQL, inicia el servicio y desde la raiz del
-repositorio crea una base vacia y ejecuta el script:
+TuEvento usa PostgreSQL. En un computador nuevo, instala PostgreSQL, inicia el
+servicio, crea una base vacia y ejecuta los siete scripts de
+[`database/README.md`](./database/README.md) en el orden numerado:
 
 ```powershell
 createdb -U postgres tuevento
-psql -U postgres -d tuevento -f database/1_CREAR_TABLAS.sql
+psql -U postgres -d tuevento -v ON_ERROR_STOP=1 -f database/1_CREAR_TABLAS.sql
+psql -U postgres -d tuevento -v ON_ERROR_STOP=1 -f database/2_FUNCIONES_DISPARADORES.sql
+psql -U postgres -d tuevento -v ON_ERROR_STOP=1 -f "database/3_INSERCION DE DATOS.sql"
+psql -U postgres -d tuevento -v ON_ERROR_STOP=1 -f database/4_CONSULTAS_MULTI.TABLA.sql
+psql -U postgres -d tuevento -v ON_ERROR_STOP=1 -f database/5_VERIFICAR_DATOS_INSERTADOS.sql
+psql -U postgres -d tuevento -v ON_ERROR_STOP=1 -f database/6_VARIOS.SQL
+psql -U postgres -d tuevento -v ON_ERROR_STOP=1 -f database/7_MIGRACION_LOGO_EMPRESA.sql
 ```
 
-También puedes crear la base `tuevento` desde pgAdmin, abrir
-[`database/1_CREAR_TABLAS.sql`](./database/1_CREAR_TABLAS.sql) en el Query Tool
-de esa base y ejecutar el script completo. Este archivo crea el esquema final
-con sus tablas, relaciones, restricciones, indices y disparadores; no ejecutes
-las migraciones históricas en una base recién creada. Las instrucciones y
-precauciones están en [`database/README.md`](./database/README.md).
-Si ya tienes una base que ya incluye `muestra.estado_moderacion`, aplica una vez
-[`database/13_MIGRAR_MUESTRAS_IMAGENES.MODERACION.SQL`](./database/13_MIGRAR_MUESTRAS_IMAGENES.MODERACION.SQL)
-para agregar los campos de fecha y motivo de rechazo; no es necesaria en una
-instalación nueva. También agrega el vínculo opcional de una foto con un evento
-realizado. Para bases más antiguas, revisa primero el esquema y el respaldo
-antes de ejecutar migraciones.
-
-Para preparar una exposición con datos ficticios, ejecuta después y de forma
-opcional:
-
-```powershell
-psql -U postgres -d tuevento -f database/DATOS_DEMO_PRESENTACION.sql
-```
-
-Las cuentas y contraseña de demostración están documentadas en
-[`database/README.md`](./database/README.md). No las uses en producción.
+Tambien puedes abrir los siete archivos en pgAdmin y ejecutarlos, en orden,
+sobre la base `tuevento`. El tercer archivo carga datos ficticios de
+demostracion. Sus credenciales estan documentadas en
+[`database/README.md`](./database/README.md); no las uses en produccion.
 
 Completa `.env` en la raíz (no lo subas a Git) con los datos de conexión.
 La plantilla está en [`.env.example`](./.env.example):
 
 ```env
 DATABASE_URL=postgresql://USUARIO:CONTRASENA@localhost:5432/tuevento
-SECRET_KEY=
+SECRET_KEY=REEMPLAZAR_POR_UNA_CLAVE_ALEATORIA
 ```
 
 Genera un `SECRET_KEY` hexadecimal nuevo para cada instalación con
-`python -c "import secrets; print(secrets.token_hex(32))"`. No publiques el
-resultado. Si la contraseña
+`python -c "import secrets; print(secrets.token_hex(32))"`. Reemplaza el texto
+de ejemplo antes de iniciar el backend y no publiques el resultado. Si la contraseña
 de PostgreSQL contiene caracteres especiales, codifícala para usarla dentro
 de la URL. No compartas ni publiques el archivo `.env`.
 
@@ -343,9 +340,9 @@ Para SMTP con SSL directo, configura `SMTP_USE_SSL=true`,
 valores ni copies credenciales reales a los archivos `.env.example`.
 
 Las bases nuevas creadas con `database/1_CREAR_TABLAS.sql` ya incluyen los
-campos de puntuación y respuesta de reseñas, detalles de solicitudes y
-recuperación de contraseña. Las migraciones históricas se reservan únicamente
-para actualizar bases antiguas.
+campos de puntuación y respuesta de reseñas, detalles de solicitudes,
+moderación y recuperación de contraseña. Para una base existente, no vuelvas a
+ejecutar el esquema inicial: respalda e inspecciona esa base antes de modificarla.
 
 Los códigos expiran en 10 minutos y se invalidan después de verificarse o de
 cinco intentos fallidos. Se puede solicitar un código nuevo después de un

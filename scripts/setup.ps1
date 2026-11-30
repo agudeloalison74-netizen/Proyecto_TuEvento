@@ -23,12 +23,16 @@ if (-not (Test-Path ".env")) {
 
 $env:DATABASE_URL = "postgresql://${DatabaseUser}:${DatabasePassword}@localhost:5432/${DatabaseName}"
 createdb --if-not-exists --owner=$DatabaseUser $DatabaseName 2>$null
-psql -d $DatabaseName -v ON_ERROR_STOP=1 -f "database\01_esquema.sql"
-psql -d $DatabaseName -v ON_ERROR_STOP=1 -f "database\02_funciones_disparadores.sql"
-psql -d $DatabaseName -v ON_ERROR_STOP=1 -f "database\03_datos_iniciales.sql"
-psql -d $DatabaseName -v ON_ERROR_STOP=1 -f "database\04_datos_demo.sql"
+psql -d $DatabaseName -v ON_ERROR_STOP=1 -f "database\1_CREAR_TABLAS.sql"
+psql -d $DatabaseName -v ON_ERROR_STOP=1 -f "database\2_FUNCIONES_DISPARADORES.sql"
+psql -d $DatabaseName -v ON_ERROR_STOP=1 -f "database\3_INSERCION DE DATOS.sql"
+psql -d $DatabaseName -v ON_ERROR_STOP=1 -f "database\4_CONSULTAS_MULTI.TABLA.sql"
+psql -d $DatabaseName -v ON_ERROR_STOP=1 -f "database\5_VERIFICAR_DATOS_INSERTADOS.sql"
+psql -d $DatabaseName -v ON_ERROR_STOP=1 -f "database\6_VARIOS.SQL"
+psql -d $DatabaseName -v ON_ERROR_STOP=1 -f "database\7_MIGRACION_LOGO_EMPRESA.sql"
 
 New-Item -ItemType Directory -Force "backend\uploads\muestras" | Out-Null
+New-Item -ItemType Directory -Force "backend\uploads\logos" | Out-Null
 py -m pip install -r "backend\requirements.txt"
 Set-Location "Frontend"
 npm ci

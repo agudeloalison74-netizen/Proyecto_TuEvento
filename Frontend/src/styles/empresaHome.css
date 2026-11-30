@@ -10,6 +10,11 @@
     grid-template-columns: minmax(0, 1fr);
     gap: 20px;
     margin-bottom: 32px;
+    padding: clamp(24px, 4vw, 36px);
+    border: 1px solid #eee5f8;
+    border-radius: 18px;
+    background: linear-gradient(120deg, #fff 20%, #f0e7fc 100%);
+    box-shadow: 0 12px 32px rgba(48, 36, 61, 0.06);
 }
 
 .empresa-home-heading {
@@ -17,6 +22,8 @@
 }
 
 .empresa-home-label {
+    display: inline-flex;
+    align-items: center;
     color: #6c2bd9;
     font-size: 12px;
     font-weight: 800;
@@ -32,6 +39,7 @@
 .empresa-home-header p {
     margin: 0;
     color: #6d6475;
+    line-height: 1.6;
 }
 
 .empresa-home-link {
@@ -39,9 +47,17 @@
     border: 1px solid #6c2bd9;
     border-radius: 8px;
     color: #6c2bd9;
+    background: #fff;
     font-weight: 700;
     text-decoration: none;
     white-space: nowrap;
+    transition: color 0.18s ease, background 0.18s ease, transform 0.18s ease;
+}
+
+.empresa-home-link:hover {
+    color: #5520b5;
+    background: #f0e7fc;
+    transform: translateY(-1px);
 }
 
 .empresa-home-actions {
@@ -67,6 +83,14 @@
     background: #5520b5;
 }
 
+.empresa-home-link:focus-visible,
+.empresa-home-logout:focus-visible,
+.empresa-servicio-form button:focus-visible,
+.empresa-servicio-card button:focus-visible {
+    outline: 3px solid #d6c1f3;
+    outline-offset: 2px;
+}
+
 .empresa-servicios {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -75,16 +99,101 @@
 
 .empresa-servicios-form-grid {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1fr);
     align-items: stretch;
     gap: 20px;
 }
 
+.empresa-logo-panel {
+    display: grid;
+    grid-template-columns: minmax(130px, 190px) minmax(0, 1fr);
+    align-items: center;
+    gap: 22px;
+    margin-bottom: 24px;
+    padding: 22px;
+    border: 1px solid #eee5f8;
+    border-radius: 14px;
+    background: #fff;
+    box-shadow: 0 8px 24px rgba(48, 36, 61, 0.06);
+}
+
+.empresa-logo-current {
+    width: 100%;
+    aspect-ratio: 1;
+    overflow: hidden;
+    border: 1px solid #eee5f8;
+    border-radius: 14px;
+    background: #f7f5fb;
+}
+
+.empresa-logo-current img,
+.empresa-logo-preview {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+.empresa-logo-placeholder {
+    display: grid;
+    place-items: center;
+    color: #6c2bd9;
+    background: #f0e7fc;
+    font-size: 64px;
+    font-weight: 800;
+}
+
+.empresa-logo-panel .empresa-servicio-form {
+    box-shadow: none;
+}
+
+.empresa-logo-panel .empresa-servicio-form p {
+    margin: 0;
+    color: #6d6475;
+}
+
+.empresa-event-services-list {
+    display: grid;
+    gap: 8px;
+    padding: 12px;
+    border: 1px solid #e4d8f2;
+    border-radius: 8px;
+}
+
+.empresa-servicio-form .empresa-event-services-list {
+    display: grid;
+}
+
+.empresa-event-services-list legend {
+    padding: 0 5px;
+    color: #50465b;
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.empresa-event-services-list label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: #50465b;
+    font-weight: 500;
+}
+
+.empresa-servicio-form .empresa-event-services-list input {
+    width: auto;
+}
+
 .empresa-servicio-card {
     padding: 24px;
+    border: 1px solid #eee5f8;
     border-radius: 14px;
     background: #fff;
     box-shadow: 0 8px 24px rgba(48, 36, 61, 0.08);
+    transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.empresa-servicio-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 12px 28px rgba(48, 36, 61, 0.11);
 }
 
 .empresa-servicio-form {
@@ -92,9 +201,16 @@
     flex-direction: column;
     gap: 12px;
     padding: 24px;
+    border: 1px solid #eee5f8;
     border-radius: 14px;
     background: #fff;
     box-shadow: 0 8px 24px rgba(48, 36, 61, 0.08);
+}
+
+.empresa-servicio-form h2 {
+    margin: 0 0 4px;
+    font-size: 20px;
+    line-height: 1.35;
 }
 
 .empresa-servicio-form input,
@@ -107,6 +223,13 @@
     background: #fff;
     color: #30243d;
     font: inherit;
+}
+
+.empresa-servicio-form input:focus,
+.empresa-servicio-form textarea:focus,
+.empresa-servicio-form select:focus {
+    outline: 2px solid #d6c1f3;
+    border-color: #6c2bd9;
 }
 
 .empresa-servicio-form textarea {
@@ -167,7 +290,24 @@
 }
 
 .empresa-home-message {
-    color: #6d6475;
+    padding: 13px 16px;
+    border: 1px solid #ddd0ef;
+    border-radius: 10px;
+    color: #514266;
+    background: #f2ecfa;
+    line-height: 1.5;
+}
+
+.empresa-home-message.error {
+    border-color: #e8b4af;
+    color: #9b1c16;
+    background: #fff5f4;
+}
+
+.empresa-home-message.success {
+    border-color: #b7dfc3;
+    color: #276749;
+    background: #f0fbf3;
 }
 
 .empresa-form-guide,
@@ -206,6 +346,11 @@
 
 .empresa-servicios-lista {
     width: 100%;
+    padding: 24px;
+    border: 1px solid #eee5f8;
+    border-radius: 14px;
+    background: #fff;
+    box-shadow: 0 8px 24px rgba(48, 36, 61, 0.06);
 }
 
 .empresa-servicios-lista > h2 {
@@ -235,6 +380,11 @@
     min-width: 0;
     flex-direction: column;
     gap: 12px;
+    padding: 24px;
+    border: 1px solid #eee5f8;
+    border-radius: 14px;
+    background: #fff;
+    box-shadow: 0 8px 24px rgba(48, 36, 61, 0.06);
 }
 
 .empresa-portafolio-panel > h2 {
@@ -334,24 +484,45 @@
     margin-top: 24px;
 }
 
+@media (max-width: 800px) {
+    .empresa-servicios-form-grid,
+    .empresa-portafolio {
+        grid-template-columns: 1fr;
+    }
+
+    .empresa-logo-panel {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .empresa-logo-current {
+        width: min(100%, 190px);
+    }
+
+    .empresa-portafolio-panel > h2,
+    .empresa-portafolio-panel > p:first-of-type {
+        min-height: 0;
+    }
+}
+
 @media (max-width: 600px) {
+    .empresa-home {
+        padding: 28px 16px;
+    }
+
     .empresa-home-actions {
         align-items: stretch;
     }
 
-    .empresa-servicios-form-grid,
-    .empresa-portafolio {
-        grid-template-columns: 1fr;
+    .empresa-servicio-form,
+    .empresa-servicio-card,
+    .empresa-servicios-lista,
+    .empresa-portafolio-panel {
+        padding: 18px;
     }
 
     .empresa-home-link,
     .empresa-home-logout {
         flex: 1 1 auto;
         text-align: center;
-    }
-
-    .empresa-portafolio-panel > h2,
-    .empresa-portafolio-panel > p:first-of-type {
-        min-height: 0;
     }
 }

@@ -16,12 +16,16 @@ if [ ! -f .env ]; then
 fi
 
 createdb --if-not-exists --owner="$DB_USER" "$DB_NAME" 2>/dev/null || true
-psql -d "$DB_NAME" -v ON_ERROR_STOP=1 -f database/01_esquema.sql
-psql -d "$DB_NAME" -v ON_ERROR_STOP=1 -f database/02_funciones_disparadores.sql
-psql -d "$DB_NAME" -v ON_ERROR_STOP=1 -f database/03_datos_iniciales.sql
-psql -d "$DB_NAME" -v ON_ERROR_STOP=1 -f database/04_datos_demo.sql
+psql -d "$DB_NAME" -v ON_ERROR_STOP=1 -f database/1_CREAR_TABLAS.sql
+psql -d "$DB_NAME" -v ON_ERROR_STOP=1 -f database/2_FUNCIONES_DISPARADORES.sql
+psql -d "$DB_NAME" -v ON_ERROR_STOP=1 -f "database/3_INSERCION DE DATOS.sql"
+psql -d "$DB_NAME" -v ON_ERROR_STOP=1 -f database/4_CONSULTAS_MULTI.TABLA.sql
+psql -d "$DB_NAME" -v ON_ERROR_STOP=1 -f database/5_VERIFICAR_DATOS_INSERTADOS.sql
+psql -d "$DB_NAME" -v ON_ERROR_STOP=1 -f database/6_VARIOS.SQL
+psql -d "$DB_NAME" -v ON_ERROR_STOP=1 -f database/7_MIGRACION_LOGO_EMPRESA.sql
 
 mkdir -p backend/uploads/muestras
+mkdir -p backend/uploads/logos
 python3 -m pip install -r backend/requirements.txt
 cd Frontend
 npm ci

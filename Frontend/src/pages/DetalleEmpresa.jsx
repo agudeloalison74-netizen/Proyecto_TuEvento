@@ -5,6 +5,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import AuthenticatedImage from "../components/AuthenticatedImage";
 import api from "../services/api";
 import { listarResenasPublicas } from "../services/resenaService";
+import { guardarEventoSeleccionado } from "../services/carritoService";
 import "../styles/empresas.css";
 
 function DetalleEmpresa() {
@@ -153,6 +154,43 @@ function DetalleEmpresa() {
         );
     };
 
+    const handleSeleccionarEvento = (evento) => {
+        if (!evento.servicios?.length) {
+            setErrorPortafolio(
+                "Este evento todavía no tiene servicios asociados."
+            );
+            return;
+        }
+
+        const eventoParaCarrito = {
+            ...evento,
+            nombre_empresa: empresa.nombre,
+            servicios: evento.servicios
+        };
+        if (!autenticado) {
+            localStorage.setItem(
+                "eventoPendiente",
+                JSON.stringify(eventoParaCarrito)
+            );
+            navigate("/login");
+            return;
+        }
+        if (rolActual !== "cliente") {
+            setErrorPortafolio("Inicia sesión con una cuenta de cliente para elegir este evento.");
+            return;
+        }
+
+        try {
+            guardarEventoSeleccionado(eventoParaCarrito);
+            navigate("/mi-evento");
+        } catch (errorCarrito) {
+            setErrorPortafolio(
+                errorCarrito.message ||
+                "No se pudo agregar el evento a tu selección."
+            );
+        }
+    };
+
     return (
 
         <div className="empresa-detail-page">
@@ -172,11 +210,21 @@ function DetalleEmpresa() {
 
                         <div className="col-lg-5">
 
-                            <img
-                                src={empresa.imagen}
-                                alt={empresa.nombre}
-                                className="empresa-detail-image"
-                            />
+                            {empresa.logo_url ? (
+                                <AuthenticatedImage
+                                    url={empresa.logo_url}
+                                    alt={`Logo de ${empresa.nombre}`}
+                                    className="empresa-detail-image"
+                                />
+                            ) : (
+                                <div
+                                    className="empresa-detail-image empresa-logo-placeholder"
+                                    role="img"
+                                    aria-label={`Logo no cargado para ${empresa.nombre}`}
+                                >
+                                    {empresa.nombre?.slice(0, 1).toUpperCase() || "E"}
+                                </div>
+                            )}
 
                         </div>
 
@@ -282,6 +330,28 @@ function DetalleEmpresa() {
                                                     )?.nombre_categoria}
                                                 </p>
                                                 <p>{evento.descripcion_evento}</p>
+                                                <div className="empresa-public-evento-servicios">
+                                                    <strong>Servicios incluidos</strong>
+                                                    {evento.servicios?.length ? (
+                                                        <ul>
+                                                            {evento.servicios.map((servicio) => (
+                                                                <li key={servicio.id_servicio}>
+                                                                    {servicio.nombre_servicio}
+                                                                </li>
+                                                            ))}
+                                                        </ul>
+                                                    ) : (
+                                                        <p>La empresa aún no ha asociado servicios.</p>
+                                                    )}
+                                                </div>
+                                                <button
+                                                    type="button"
+                                                    className="btn btn-primary"
+                                                    disabled={!evento.servicios?.length}
+                                                    onClick={() => handleSeleccionarEvento(evento)}
+                                                >
+                                                    Elegir este evento
+                                                </button>
                                             </article>
                                         ))}
                                         {muestras.map((muestra) => (

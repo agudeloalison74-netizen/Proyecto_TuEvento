@@ -4,6 +4,7 @@ import { Link, useNavigate } from "react-router-dom";
 import "../styles/reserva.css";
 
 import { crearReservasDeEvento } from "../services/reservaService";
+import CalendarioDisponibilidad from "../components/CalendarioDisponibilidad";
 
 function MiEvento() {
 
@@ -11,6 +12,7 @@ function MiEvento() {
 
     const [serviciosSeleccionados, setServiciosSeleccionados] =
         useState([]);
+    const [eventoSeleccionado, setEventoSeleccionado] = useState(null);
 
     const [fecha, setFecha] = useState("");
     const [hora, setHora] = useState("");
@@ -40,6 +42,9 @@ function MiEvento() {
             setServiciosSeleccionados(
                 serviciosGuardados
             );
+            setEventoSeleccionado(
+                JSON.parse(localStorage.getItem("eventoSeleccionado") || "null")
+            );
 
         } catch (error) {
 
@@ -49,6 +54,7 @@ function MiEvento() {
             );
 
             setServiciosSeleccionados([]);
+            setEventoSeleccionado(null);
 
         }
 
@@ -75,6 +81,15 @@ function MiEvento() {
             "serviciosSeleccionados",
             JSON.stringify(nuevosServicios)
         );
+        if (
+            eventoSeleccionado &&
+            !nuevosServicios.some(
+                (servicio) => servicio.id_evento === eventoSeleccionado.id_evento
+            )
+        ) {
+            localStorage.removeItem("eventoSeleccionado");
+            setEventoSeleccionado(null);
+        }
 
     };
 
@@ -237,6 +252,9 @@ function MiEvento() {
                 total:
                     total,
 
+                eventoSeleccionado:
+                eventoSeleccionado,
+
                 estado:
                     "PENDIENTE"
 
@@ -252,6 +270,7 @@ function MiEvento() {
             localStorage.removeItem(
                 "serviciosSeleccionados"
             );
+            localStorage.removeItem("eventoSeleccionado");
 
 
             navigate(
@@ -315,6 +334,12 @@ function MiEvento() {
                         empresas y crea el evento que tienes
                         en mente.
                     </p>
+                    {eventoSeleccionado && (
+                        <p className="reserva-info">
+                            Evento seleccionado:{" "}
+                            <strong>{eventoSeleccionado.nombre_evento}</strong>
+                        </p>
+                    )}
 
                 </div>
 
@@ -427,6 +452,11 @@ function MiEvento() {
                                                             {servicio.nombre_empresa ||
                                                                 "Empresa de eventos"}
                                                         </span>
+                                                        {servicio.nombre_evento && (
+                                                            <span className="badge mb-2 ms-2">
+                                                                {servicio.nombre_evento}
+                                                            </span>
+                                                        )}
 
                                                         <h5 className="mb-1">
 
@@ -577,15 +607,12 @@ function MiEvento() {
                                         Fecha del evento
                                     </label>
 
-                                    <input
-                                        type="date"
-                                        value={fecha}
-                                        onChange={(e) =>
-                                            setFecha(
-                                                e.target.value
-                                            )
-                                        }
-                                        required
+                                    <CalendarioDisponibilidad
+                                        serviceIds={serviciosSeleccionados.map(
+                                            (servicio) => servicio.id_servicio
+                                        )}
+                                        selectedDate={fecha}
+                                        onDateChange={setFecha}
                                     />
 
                                 </div>

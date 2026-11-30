@@ -9,6 +9,7 @@ import {
     iniciarSesion,
     registrarUsuario
 } from "../services/usuarioService";
+import { procesarEventoPendiente } from "../services/carritoService";
 
 
 function RegistroUsuario() {
@@ -70,6 +71,19 @@ const handleSubmit = async (e) => {
         localStorage.setItem("token", respuesta.access_token);
         localStorage.setItem("usuarioAutenticado", "true");
         localStorage.setItem("tipoUsuario", payload.rol);
+
+        try {
+            if (procesarEventoPendiente()) {
+                navigate("/mi-evento");
+                return;
+            }
+        } catch (errorEvento) {
+            setErrorRegistro(
+                errorEvento.message ||
+                "No se pudo recuperar el evento que seleccionaste."
+            );
+            return;
+        }
 
         const servicioPendiente =
             localStorage.getItem("servicioPendiente");

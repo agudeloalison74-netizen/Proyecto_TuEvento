@@ -1,450 +1,615 @@
-
--- =========================================================
--- TUEVENTO: INSERCION DE DATOS DE PRUEBA
--- =========================================================
+-- Datos ficticios para una presentacion local de TuEvento.
+-- Ejecutar despues de 1_CREAR_TABLAS.sql y 2_FUNCIONES_DISPARADORES.sql.
+-- Se puede ejecutar mas de una vez.
+-- Cuentas demo: admin.demo@example.com, cliente.demo@example.com,
+-- empresa.demo@example.com, eventos.demo@example.com
+-- Clave para todas: DemoTuEvento2026!
+-- No usar estas cuentas ni esta clave en produccion.
 
 BEGIN;
 
 DO $$
 DECLARE
-    -- Departamentos y ciudades
-    dep_cundinamarca INT;
-    dep_antioquia INT;
-    dep_valle INT;
-    ciudad_bogota INT;
-    ciudad_medellin INT;
-    ciudad_cali INT;
-
-    -- Usuarios
-    usr_carlos INT;
-    usr_ana INT;
-    usr_laura INT;
-    usr_david INT;
-    usr_elena INT;
-    usr_fernando INT;
-    usr_sofia INT;
-
-    -- Categorias
-    cat_sociales INT;
-    cat_corporativos INT;
-    cat_conciertos INT;
-    cat_quince INT;
-
-    -- Disponibilidades
-    disp1 INT;
-    disp2 INT;
-    disp3 INT;
-    disp4 INT;
-    disp5 INT;
-    disp6 INT;
-
-    -- Servicios
-    serv_catering INT;
-    serv_sonido INT;
-    serv_pantallas INT;
-    serv_decoracion INT;
-    serv_bebidas INT;
-    serv_buffet INT;
-
-    -- Eventos
-    ev_lanzamiento INT;
-    ev_quince INT;
-    ev_boda INT;
-
-    -- Reservas
-    res_carlos INT;
-    res_laura INT;
-    res_sofia INT;
-
+    v_departamento INTEGER;
+    v_ciudad_medellin INTEGER;
+    v_ciudad_bogota INTEGER;
+    v_admin INTEGER;
+    v_cliente INTEGER;
+    v_usuario_empresa INTEGER;
+    v_usuario_eventos INTEGER;
+    v_empresa VARCHAR(20);
+    v_empresa_eventos VARCHAR(20);
+    v_categoria_social INTEGER;
+    v_categoria_corporativa INTEGER;
+    v_evento_boda INTEGER;
+    v_evento_conferencia INTEGER;
+    v_servicio_catering INTEGER;
+    v_servicio_decoracion INTEGER;
+    v_servicio_sonido INTEGER;
+    v_reserva_finalizada INTEGER;
+    v_reserva_pendiente INTEGER;
+    v_reserva_decoracion INTEGER;
+    v_fecha_catering TIMESTAMP;
+    v_fecha_decoracion TIMESTAMP;
+    v_fecha_sonido TIMESTAMP;
+    v_fecha_finalizada TIMESTAMP;
+    v_password_hash VARCHAR(255) :=
+        '$2b$12$MdbCumROtBJ7msmGXuszKOGRHnCiCHBhwDxJw1KyQp5gaA/F3v8iG';
 BEGIN
-
-    -- =====================================================
-    -- 1. DEPARTAMENTOS Y CIUDADES
-    -- =====================================================
-
-    INSERT INTO departamento (nombre_departamento)
-    VALUES ('Cundinamarca')
-    RETURNING id_departamento INTO dep_cundinamarca;
+    v_fecha_catering := CURRENT_DATE + 7 + TIME '17:00';
+    v_fecha_decoracion := CURRENT_DATE + 10 + TIME '15:00';
+    v_fecha_sonido := CURRENT_DATE + 14 + TIME '18:00';
+    v_fecha_finalizada := CURRENT_DATE - 30 + TIME '18:00';
 
     INSERT INTO departamento (nombre_departamento)
     VALUES ('Antioquia')
-    RETURNING id_departamento INTO dep_antioquia;
+    ON CONFLICT (LOWER(nombre_departamento))
+    DO UPDATE SET nombre_departamento = EXCLUDED.nombre_departamento
+    RETURNING id_departamento INTO v_departamento;
+
+    INSERT INTO ciudad (nombre_ciudad, id_departamento)
+    VALUES ('Medellin', v_departamento)
+    ON CONFLICT (LOWER(nombre_ciudad), id_departamento)
+    DO UPDATE SET nombre_ciudad = EXCLUDED.nombre_ciudad
+    RETURNING id_ciudad INTO v_ciudad_medellin;
 
     INSERT INTO departamento (nombre_departamento)
-    VALUES ('Valle del Cauca')
-    RETURNING id_departamento INTO dep_valle;
+    VALUES ('Cundinamarca')
+    ON CONFLICT (LOWER(nombre_departamento))
+    DO UPDATE SET nombre_departamento = EXCLUDED.nombre_departamento
+    RETURNING id_departamento INTO v_departamento;
 
     INSERT INTO ciudad (nombre_ciudad, id_departamento)
-    VALUES ('Bogota', dep_cundinamarca)
-    RETURNING id_ciudad INTO ciudad_bogota;
+    VALUES ('Bogota', v_departamento)
+    ON CONFLICT (LOWER(nombre_ciudad), id_departamento)
+    DO UPDATE SET nombre_ciudad = EXCLUDED.nombre_ciudad
+    RETURNING id_ciudad INTO v_ciudad_bogota;
 
-    INSERT INTO ciudad (nombre_ciudad, id_departamento)
-    VALUES ('Medellin', dep_antioquia)
-    RETURNING id_ciudad INTO ciudad_medellin;
+    INSERT INTO usuario (
+        nombre_usuario, apellido_usuario, correo_usuario,
+        telefono_usuario, contrasena_usuario, rol, estado
+    )
+    VALUES (
+        'Alex', 'Administrador Demo', 'admin.demo@example.com',
+        '3000000001', v_password_hash, 'Administrador', 'ACTIVA'
+    )
+    ON CONFLICT (LOWER(correo_usuario)) DO UPDATE SET
+        nombre_usuario = EXCLUDED.nombre_usuario,
+        apellido_usuario = EXCLUDED.apellido_usuario,
+        telefono_usuario = EXCLUDED.telefono_usuario,
+        contrasena_usuario = EXCLUDED.contrasena_usuario,
+        rol = EXCLUDED.rol,
+        estado = EXCLUDED.estado,
+        intentos_login = 0,
+        bloqueado_hasta = NULL
+    RETURNING id_usuario INTO v_admin;
 
-    INSERT INTO ciudad (nombre_ciudad, id_departamento)
-    VALUES ('Cali', dep_valle)
-    RETURNING id_ciudad INTO ciudad_cali;
+    INSERT INTO usuario (
+        nombre_usuario, apellido_usuario, correo_usuario,
+        telefono_usuario, contrasena_usuario, rol, estado
+    )
+    VALUES (
+        'Camila', 'Cliente Demo', 'cliente.demo@example.com',
+        '3000000002', v_password_hash, 'Cliente', 'ACTIVA'
+    )
+    ON CONFLICT (LOWER(correo_usuario)) DO UPDATE SET
+        nombre_usuario = EXCLUDED.nombre_usuario,
+        apellido_usuario = EXCLUDED.apellido_usuario,
+        telefono_usuario = EXCLUDED.telefono_usuario,
+        contrasena_usuario = EXCLUDED.contrasena_usuario,
+        rol = EXCLUDED.rol,
+        estado = EXCLUDED.estado,
+        intentos_login = 0,
+        bloqueado_hasta = NULL
+    RETURNING id_usuario INTO v_cliente;
 
+    INSERT INTO usuario (
+        nombre_usuario, apellido_usuario, correo_usuario,
+        telefono_usuario, contrasena_usuario, rol, estado
+    )
+    VALUES (
+        'Laura', 'Eventos Demo', 'empresa.demo@example.com',
+        '3000000003', v_password_hash, 'Empresa', 'ACTIVA'
+    )
+    ON CONFLICT (LOWER(correo_usuario)) DO UPDATE SET
+        nombre_usuario = EXCLUDED.nombre_usuario,
+        apellido_usuario = EXCLUDED.apellido_usuario,
+        telefono_usuario = EXCLUDED.telefono_usuario,
+        contrasena_usuario = EXCLUDED.contrasena_usuario,
+        rol = EXCLUDED.rol,
+        estado = EXCLUDED.estado,
+        intentos_login = 0,
+        bloqueado_hasta = NULL
+    RETURNING id_usuario INTO v_usuario_empresa;
 
-    -- =====================================================
-    -- 2. USUARIOS
-    -- =====================================================
+    INSERT INTO usuario (
+        nombre_usuario, apellido_usuario, correo_usuario,
+        telefono_usuario, contrasena_usuario, rol, estado
+    )
+    VALUES (
+        'Mateo', 'Sonido Demo', 'eventos.demo@example.com',
+        '3000000004', v_password_hash, 'Empresa', 'ACTIVA'
+    )
+    ON CONFLICT (LOWER(correo_usuario)) DO UPDATE SET
+        nombre_usuario = EXCLUDED.nombre_usuario,
+        apellido_usuario = EXCLUDED.apellido_usuario,
+        telefono_usuario = EXCLUDED.telefono_usuario,
+        contrasena_usuario = EXCLUDED.contrasena_usuario,
+        rol = EXCLUDED.rol,
+        estado = EXCLUDED.estado,
+        intentos_login = 0,
+        bloqueado_hasta = NULL
+    RETURNING id_usuario INTO v_usuario_eventos;
 
-    INSERT INTO usuario
-    (nombre_usuario, apellido_usuario, correo_usuario,
-     telefono_usuario, contrasena_usuario, rol)
-    VALUES
-    ('Carlos', 'Ramirez', 'carlos.ramirez@email.com',
-     '3001234567', 'pass123', 'Cliente')
-    RETURNING id_usuario INTO usr_carlos;
+    INSERT INTO empresa (
+        id_empresa, nombre_empresa, descripcion_empresa,
+        contacto_empresa, direccion_empresa, id_ciudad, id_usuario, estado
+    )
+    VALUES (
+        '900100001-1', 'Celebraciones Antioquia S.A.S.',
+        'Organizacion de bodas, celebraciones y eventos sociales.',
+        'Laura Eventos', 'Calle 10 # 20-30',
+        v_ciudad_medellin, v_usuario_empresa, 'ACTIVA'
+    )
+    ON CONFLICT (id_empresa) DO UPDATE SET
+        nombre_empresa = EXCLUDED.nombre_empresa,
+        descripcion_empresa = EXCLUDED.descripcion_empresa,
+        contacto_empresa = EXCLUDED.contacto_empresa,
+        direccion_empresa = EXCLUDED.direccion_empresa,
+        id_ciudad = EXCLUDED.id_ciudad,
+        id_usuario = EXCLUDED.id_usuario,
+        estado = EXCLUDED.estado
+    RETURNING id_empresa INTO v_empresa;
 
-    INSERT INTO usuario
-    (nombre_usuario, apellido_usuario, correo_usuario,
-     telefono_usuario, contrasena_usuario, rol)
-    VALUES
-    ('Ana', 'Martinez', 'ana.martinez@email.com',
-     '3109876543', 'pass456', 'Empresa')
-    RETURNING id_usuario INTO usr_ana;
-
-    INSERT INTO usuario
-    (nombre_usuario, apellido_usuario, correo_usuario,
-     telefono_usuario, contrasena_usuario, rol)
-    VALUES
-    ('Laura', 'Gomez', 'laura.gomez@email.com',
-     '3205554433', 'pass789', 'Cliente')
-    RETURNING id_usuario INTO usr_laura;
-
-    INSERT INTO usuario
-    (nombre_usuario, apellido_usuario, correo_usuario,
-     telefono_usuario, contrasena_usuario, rol)
-    VALUES
-    ('David', 'Sanchez', 'david.sanchez@email.com',
-     '3151112233', 'pass111', 'Cliente')
-    RETURNING id_usuario INTO usr_david;
-
-    INSERT INTO usuario
-    (nombre_usuario, apellido_usuario, correo_usuario,
-     telefono_usuario, contrasena_usuario, rol)
-    VALUES
-    ('Elena', 'Torres', 'elena.torres@email.com',
-     '3184445566', 'pass222', 'Empresa')
-    RETURNING id_usuario INTO usr_elena;
-
-    INSERT INTO usuario
-    (nombre_usuario, apellido_usuario, correo_usuario,
-     telefono_usuario, contrasena_usuario, rol)
-    VALUES
-    ('Fernando', 'Ruiz', 'fernando.ruiz@email.com',
-     '3017778899', 'pass333', 'Empresa')
-    RETURNING id_usuario INTO usr_fernando;
-
-    INSERT INTO usuario
-    (nombre_usuario, apellido_usuario, correo_usuario,
-     telefono_usuario, contrasena_usuario, rol)
-    VALUES
-    ('Sofia', 'Castro', 'sofia.castro@email.com',
-     '3129990011', 'pass444', 'Cliente')
-    RETURNING id_usuario INTO usr_sofia;
-
-
-    -- =====================================================
-    -- 3. EMPRESAS
-    -- =====================================================
-
-    INSERT INTO empresa
-    (id_empresa, nombre_empresa, descripcion_empresa,
-     contacto_empresa, direccion_empresa, id_ciudad, id_usuario)
-    VALUES
-    ('900123456-1', 'Eventos Elite S.A.S.',
-     'Organizacion y logistica integral de eventos',
-     'Ana Martinez', 'Calle 100 #15-20',
-     ciudad_bogota, usr_ana);
-
-    INSERT INTO empresa
-    (id_empresa, nombre_empresa, descripcion_empresa,
-     contacto_empresa, direccion_empresa, id_ciudad, id_usuario)
-    VALUES
-    ('900888777-2', 'Antioquia Sound & Lights',
-     'Especialistas en produccion tecnica audiovisual',
-     'Elena Torres', 'Carrera 43A #10-12',
-     ciudad_medellin, usr_elena);
-
-    INSERT INTO empresa
-    (id_empresa, nombre_empresa, descripcion_empresa,
-     contacto_empresa, direccion_empresa, id_ciudad, id_usuario)
-    VALUES
-    ('900555444-3', 'Catering & Gourmet Valluno',
-     'Servicios de alimentacion para eventos',
-     'Fernando Ruiz', 'Avenida 6N #22-45',
-     ciudad_cali, usr_fernando);
-
-
-    -- =====================================================
-    -- 4. CATEGORIAS
-    -- =====================================================
+    INSERT INTO empresa (
+        id_empresa, nombre_empresa, descripcion_empresa,
+        contacto_empresa, direccion_empresa, id_ciudad, id_usuario, estado
+    )
+    VALUES (
+        '900100002-2', 'Sonido y Eventos Bogota',
+        'Alquiler de sonido e iluminacion para eventos.',
+        'Mateo Sonido', 'Carrera 7 # 50-20',
+        v_ciudad_bogota, v_usuario_eventos, 'ACTIVA'
+    )
+    ON CONFLICT (id_empresa) DO UPDATE SET
+        nombre_empresa = EXCLUDED.nombre_empresa,
+        descripcion_empresa = EXCLUDED.descripcion_empresa,
+        contacto_empresa = EXCLUDED.contacto_empresa,
+        direccion_empresa = EXCLUDED.direccion_empresa,
+        id_ciudad = EXCLUDED.id_ciudad,
+        id_usuario = EXCLUDED.id_usuario,
+        estado = EXCLUDED.estado
+    RETURNING id_empresa INTO v_empresa_eventos;
 
     INSERT INTO categoria (nombre_categoria, descripcion_categoria)
-    VALUES ('Sociales', 'Bodas y celebraciones familiares')
-    RETURNING id_categoria INTO cat_sociales;
+    VALUES ('Sociales', 'Bodas y celebraciones familiares.')
+    ON CONFLICT (LOWER(nombre_categoria))
+    DO UPDATE SET descripcion_categoria = EXCLUDED.descripcion_categoria
+    RETURNING id_categoria INTO v_categoria_social;
 
     INSERT INTO categoria (nombre_categoria, descripcion_categoria)
-    VALUES ('Corporativos', 'Conferencias y lanzamientos')
-    RETURNING id_categoria INTO cat_corporativos;
+    VALUES ('Corporativos', 'Conferencias y encuentros empresariales.')
+    ON CONFLICT (LOWER(nombre_categoria))
+    DO UPDATE SET descripcion_categoria = EXCLUDED.descripcion_categoria
+    RETURNING id_categoria INTO v_categoria_corporativa;
 
-    INSERT INTO categoria (nombre_categoria, descripcion_categoria)
-    VALUES ('Conciertos y Festivales', 'Eventos musicales')
-    RETURNING id_categoria INTO cat_conciertos;
+    SELECT id_evento INTO v_evento_boda
+    FROM evento
+    WHERE LOWER(nombre_evento) = LOWER('Boda en Jardin')
+      AND id_empresa = v_empresa
+    ORDER BY id_evento
+    LIMIT 1;
 
-    INSERT INTO categoria (nombre_categoria, descripcion_categoria)
-    VALUES ('Cumpleaños y Quinceaños', 'Celebraciones tematicas')
-    RETURNING id_categoria INTO cat_quince;
+    IF v_evento_boda IS NULL THEN
+        INSERT INTO evento (
+            nombre_evento, descripcion_evento, id_empresa, id_categoria
+        )
+        VALUES (
+            'Boda en Jardin',
+            'Celebracion al aire libre para familiares y amigos.',
+            v_empresa, v_categoria_social
+        )
+        RETURNING id_evento INTO v_evento_boda;
+    ELSE
+        UPDATE evento
+        SET descripcion_evento =
+                'Celebracion al aire libre para familiares y amigos.',
+            id_categoria = v_categoria_social
+        WHERE id_evento = v_evento_boda;
+    END IF;
 
+    SELECT id_evento INTO v_evento_conferencia
+    FROM evento
+    WHERE LOWER(nombre_evento) = LOWER('Conferencia Empresarial')
+      AND id_empresa = v_empresa_eventos
+    ORDER BY id_evento
+    LIMIT 1;
 
-    -- =====================================================
-    -- 5. DISPONIBILIDADES
-    -- =====================================================
+    IF v_evento_conferencia IS NULL THEN
+        INSERT INTO evento (
+            nombre_evento, descripcion_evento, id_empresa, id_categoria
+        )
+        VALUES (
+            'Conferencia Empresarial',
+            'Evento corporativo con sonido e iluminacion.',
+            v_empresa_eventos, v_categoria_corporativa
+        )
+        RETURNING id_evento INTO v_evento_conferencia;
+    ELSE
+        UPDATE evento
+        SET descripcion_evento =
+                'Evento corporativo con sonido e iluminacion.',
+            id_categoria = v_categoria_corporativa
+        WHERE id_evento = v_evento_conferencia;
+    END IF;
 
-    INSERT INTO disponibilidad (fecha_hora, estado)
-    VALUES ('2026-12-05 14:00:00', 'Disponible')
-    RETURNING id_disponibilidad INTO disp1;
+    SELECT id_servicio INTO v_servicio_catering
+    FROM servicio
+    WHERE LOWER(nombre_servicio) = LOWER('Catering para eventos')
+      AND id_empresa = v_empresa
+    ORDER BY id_servicio
+    LIMIT 1;
 
-    INSERT INTO disponibilidad (fecha_hora, estado)
-    VALUES ('2026-12-10 09:00:00', 'Disponible')
-    RETURNING id_disponibilidad INTO disp2;
+    IF v_servicio_catering IS NULL THEN
+        INSERT INTO servicio (
+            nombre_servicio, descripcion_servicio,
+            precio_referencia, id_empresa
+        )
+        VALUES (
+            'Catering para eventos',
+            'Menu para celebraciones con opciones para los invitados.',
+            1800000, v_empresa
+        )
+        RETURNING id_servicio INTO v_servicio_catering;
+    ELSE
+        UPDATE servicio
+        SET descripcion_servicio =
+                'Menu para celebraciones con opciones para los invitados.',
+            precio_referencia = 1800000
+        WHERE id_servicio = v_servicio_catering;
+    END IF;
 
-    INSERT INTO disponibilidad (fecha_hora, estado)
-    VALUES ('2026-12-15 18:00:00', 'Disponible')
-    RETURNING id_disponibilidad INTO disp3;
+    SELECT id_servicio INTO v_servicio_decoracion
+    FROM servicio
+    WHERE LOWER(nombre_servicio) = LOWER('Decoracion elegante')
+      AND id_empresa = v_empresa
+    ORDER BY id_servicio
+    LIMIT 1;
 
-    INSERT INTO disponibilidad (fecha_hora, estado)
-    VALUES ('2026-12-20 16:00:00', 'Disponible')
-    RETURNING id_disponibilidad INTO disp4;
+    IF v_servicio_decoracion IS NULL THEN
+        INSERT INTO servicio (
+            nombre_servicio, descripcion_servicio,
+            precio_referencia, id_empresa
+        )
+        VALUES (
+            'Decoracion elegante',
+            'Decoracion floral y montaje para celebraciones.',
+            850000, v_empresa
+        )
+        RETURNING id_servicio INTO v_servicio_decoracion;
+    ELSE
+        UPDATE servicio
+        SET descripcion_servicio =
+                'Decoracion floral y montaje para celebraciones.',
+            precio_referencia = 850000
+        WHERE id_servicio = v_servicio_decoracion;
+    END IF;
 
-    INSERT INTO disponibilidad (fecha_hora, estado)
-    VALUES ('2027-01-10 12:00:00', 'Disponible')
-    RETURNING id_disponibilidad INTO disp5;
+    SELECT id_servicio INTO v_servicio_sonido
+    FROM servicio
+    WHERE LOWER(nombre_servicio) = LOWER('Sonido e iluminacion')
+      AND id_empresa = v_empresa_eventos
+    ORDER BY id_servicio
+    LIMIT 1;
 
-    INSERT INTO disponibilidad (fecha_hora, estado)
-    VALUES ('2027-01-15 12:00:00', 'Disponible')
-    RETURNING id_disponibilidad INTO disp6;
+    IF v_servicio_sonido IS NULL THEN
+        INSERT INTO servicio (
+            nombre_servicio, descripcion_servicio,
+            precio_referencia, id_empresa
+        )
+        VALUES (
+            'Sonido e iluminacion',
+            'Sistema de audio, microfonos e iluminacion de escenario.',
+            1200000, v_empresa_eventos
+        )
+        RETURNING id_servicio INTO v_servicio_sonido;
+    ELSE
+        UPDATE servicio
+        SET descripcion_servicio =
+                'Sistema de audio, microfonos e iluminacion de escenario.',
+            precio_referencia = 1200000
+        WHERE id_servicio = v_servicio_sonido;
+    END IF;
 
+    INSERT INTO disponibilidad (fecha_hora, estado, id_servicio)
+    VALUES (v_fecha_catering, 'DISPONIBLE', v_servicio_catering)
+    ON CONFLICT (id_servicio, fecha_hora)
+        WHERE id_servicio IS NOT NULL
+    DO UPDATE SET estado = EXCLUDED.estado;
 
-    -- =====================================================
-    -- 6. SERVICIOS
-    -- =====================================================
+    INSERT INTO disponibilidad (fecha_hora, estado, id_servicio)
+    VALUES (v_fecha_decoracion, 'DISPONIBLE', v_servicio_decoracion)
+    ON CONFLICT (id_servicio, fecha_hora)
+        WHERE id_servicio IS NOT NULL
+    DO UPDATE SET estado = EXCLUDED.estado;
 
-    INSERT INTO servicio
-    (nombre_servicio, descripcion_servicio, precio_referencia,
-     id_empresa, id_disponibilidad)
-    VALUES
-    ('Catering Premium', 'Banquete para 100 personas',
-     2500000, '900123456-1', disp1)
-    RETURNING id_servicio INTO serv_catering;
+    INSERT INTO disponibilidad (fecha_hora, estado, id_servicio)
+    VALUES (v_fecha_sonido, 'DISPONIBLE', v_servicio_sonido)
+    ON CONFLICT (id_servicio, fecha_hora)
+        WHERE id_servicio IS NOT NULL
+    DO UPDATE SET estado = EXCLUDED.estado;
 
-    INSERT INTO servicio
-    (nombre_servicio, descripcion_servicio, precio_referencia,
-     id_empresa, id_disponibilidad)
-    VALUES
-    ('Sonido e Iluminacion', 'Montaje con DJ y luces LED',
-     1200000, '900123456-1', disp2)
-    RETURNING id_servicio INTO serv_sonido;
+    INSERT INTO disponibilidad (fecha_hora, estado, id_servicio)
+    VALUES (v_fecha_finalizada, 'OCUPADO', v_servicio_sonido)
+    ON CONFLICT (id_servicio, fecha_hora)
+        WHERE id_servicio IS NOT NULL
+    DO UPDATE SET estado = EXCLUDED.estado;
 
-    INSERT INTO servicio
-    (nombre_servicio, descripcion_servicio, precio_referencia,
-     id_empresa, id_disponibilidad)
-    VALUES
-    ('Pantallas LED Gigantes', 'Pantallas de alta resolucion',
-     1800000, '900888777-2', disp3)
-    RETURNING id_servicio INTO serv_pantallas;
+    INSERT INTO muestra (
+        descripcion_muestra, url, id_servicio, estado_moderacion
+    )
+    SELECT
+        'Montaje de mesa para una celebracion.',
+        'https://placehold.co/800x500?text=Catering+TuEvento',
+        v_servicio_catering, 'APROBADO'
+    WHERE NOT EXISTS (
+        SELECT 1
+        FROM muestra
+        WHERE id_servicio = v_servicio_catering
+          AND descripcion_muestra = 'Montaje de mesa para una celebracion.'
+    );
 
-    INSERT INTO servicio
-    (nombre_servicio, descripcion_servicio, precio_referencia,
-     id_empresa, id_disponibilidad)
-    VALUES
-    ('Decoracion Tematica', 'Decoracion con luces y elementos decorativos',
-     850000, '900888777-2', disp4)
-    RETURNING id_servicio INTO serv_decoracion;
-
-    INSERT INTO servicio
-    (nombre_servicio, descripcion_servicio, precio_referencia,
-     id_empresa, id_disponibilidad)
-    VALUES
-    ('Estacion de Bebidas sin Alcohol', 'Bebidas y refrescos para eventos',
-     750000, '900555444-3', disp5)
-    RETURNING id_servicio INTO serv_bebidas;
-
-    INSERT INTO servicio
-    (nombre_servicio, descripcion_servicio, precio_referencia,
-     id_empresa, id_disponibilidad)
-    VALUES
-    ('Buffet Internacional', 'Comida para 150 personas',
-     3200000, '900555444-3', disp6)
-    RETURNING id_servicio INTO serv_buffet;
-
-
-    -- =====================================================
-    -- 7. ACTUALIZAR DISPONIBILIDADES
-    -- =====================================================
-
-    UPDATE disponibilidad SET id_servicio = serv_catering
-    WHERE id_disponibilidad = disp1;
-
-    UPDATE disponibilidad SET id_servicio = serv_sonido
-    WHERE id_disponibilidad = disp2;
-
-    UPDATE disponibilidad SET id_servicio = serv_pantallas
-    WHERE id_disponibilidad = disp3;
-
-    UPDATE disponibilidad SET id_servicio = serv_decoracion
-    WHERE id_disponibilidad = disp4;
-
-    UPDATE disponibilidad SET id_servicio = serv_bebidas
-    WHERE id_disponibilidad = disp5;
-
-    UPDATE disponibilidad SET id_servicio = serv_buffet
-    WHERE id_disponibilidad = disp6;
-
-
-    -- =====================================================
-    -- 8. EVENTOS
-    -- =====================================================
-
-    INSERT INTO evento
-    (nombre_evento, descripcion_evento, id_empresa, id_categoria)
-    VALUES
-    ('Lanzamiento Marca Tech 2026',
-     'Conferencia corporativa de innovacion',
-     '900888777-2', cat_corporativos)
-    RETURNING id_evento INTO ev_lanzamiento;
-
-    INSERT INTO evento
-    (nombre_evento, descripcion_evento, id_empresa, id_categoria)
-    VALUES
-    ('XV Anos Tematicos',
-     'Celebracion con decoracion especial',
-     '900888777-2', cat_quince)
-    RETURNING id_evento INTO ev_quince;
-
-    INSERT INTO evento
-    (nombre_evento, descripcion_evento, id_empresa, id_categoria)
-    VALUES
-    ('Boda Campestre Cali',
-     'Recepcion al aire libre con comida',
-     '900555444-3', cat_sociales)
-    RETURNING id_evento INTO ev_boda;
-
-
-    -- =====================================================
-    -- 9. MUESTRAS
-    -- =====================================================
-
-    INSERT INTO muestra (descripcion_muestra, url, id_servicio)
-    VALUES
-    ('Fotografia de catering',
-     'https://ejemplo.com/muestras/catering.jpg',
-     serv_catering);
-
-    INSERT INTO muestra (descripcion_muestra, url, id_servicio)
-    VALUES
-    ('Fotografia de pantallas LED',
-     'https://ejemplo.com/muestras/pantallas.jpg',
-     serv_pantallas);
-
-    INSERT INTO muestra (descripcion_muestra, url, id_servicio)
-    VALUES
-    ('Fotografia de decoracion',
-     'https://ejemplo.com/muestras/decoracion.jpg',
-     serv_decoracion);
-
-    INSERT INTO muestra (descripcion_muestra, url, id_servicio)
-    VALUES
-    ('Fotografia de buffet',
-     'https://ejemplo.com/muestras/buffet.jpg',
-     serv_buffet);
-
-
-    -- =====================================================
-    -- 10. RELACION SERVICIO - EVENTO
-    -- =====================================================
-
-    INSERT INTO servicio_evento (id_servicio, id_evento)
-    VALUES (serv_pantallas, ev_lanzamiento);
-
-    INSERT INTO servicio_evento (id_servicio, id_evento)
-    VALUES (serv_sonido, ev_lanzamiento);
-
-    INSERT INTO servicio_evento (id_servicio, id_evento)
-    VALUES (serv_decoracion, ev_quince);
+    INSERT INTO muestra (
+        descripcion_muestra, url, id_servicio, estado_moderacion
+    )
+    SELECT
+        'Iluminacion para evento corporativo.',
+        'https://placehold.co/800x500?text=Sonido+TuEvento',
+        v_servicio_sonido, 'APROBADO'
+    WHERE NOT EXISTS (
+        SELECT 1
+        FROM muestra
+        WHERE id_servicio = v_servicio_sonido
+          AND descripcion_muestra =
+              'Iluminacion para evento corporativo.'
+    );
 
     INSERT INTO servicio_evento (id_servicio, id_evento)
-    VALUES (serv_buffet, ev_boda);
+    VALUES (v_servicio_catering, v_evento_boda)
+    ON CONFLICT DO NOTHING;
 
+    INSERT INTO servicio_evento (id_servicio, id_evento)
+    VALUES (v_servicio_decoracion, v_evento_boda)
+    ON CONFLICT DO NOTHING;
 
-    -- =====================================================
-    -- 11. RESERVAS
-    -- =====================================================
+    INSERT INTO servicio_evento (id_servicio, id_evento)
+    VALUES (v_servicio_sonido, v_evento_conferencia)
+    ON CONFLICT DO NOTHING;
 
-    INSERT INTO reserva
-    (fecha_hora, estado, precio_total, tipo_evento,
-     cantidad_personas, mensaje, id_usuario, id_servicio)
-    VALUES
-    ('2026-10-05 14:00:00', 'ACEPTADA', 250000.00,
-     'Matrimonio', 80, 'Solicito opciones vegetarianas.',
-     usr_carlos, serv_buffet)
-    RETURNING id_reserva INTO res_carlos;
+    SELECT id_reserva INTO v_reserva_finalizada
+    FROM reserva
+    WHERE id_usuario = v_cliente
+      AND id_servicio = v_servicio_sonido
+      AND fecha_hora = v_fecha_finalizada
+    ORDER BY id_reserva
+    LIMIT 1;
 
-    INSERT INTO reserva
-    (fecha_hora, estado, precio_total, tipo_evento,
-     cantidad_personas, mensaje, id_usuario, id_servicio)
-    VALUES
-    ('2026-10-15 18:00:00', 'ACEPTADA', 500000.00,
-     'Evento empresarial', 120, 'Instalacion antes de las 5 p. m.',
-     usr_laura, serv_pantallas)
-    RETURNING id_reserva INTO res_laura;
+    IF v_reserva_finalizada IS NULL THEN
+        INSERT INTO reserva (
+            fecha_hora, estado, precio_total, tipo_evento,
+            cantidad_personas, mensaje, id_usuario, id_servicio
+        )
+        VALUES (
+            v_fecha_finalizada, 'FINALIZADA', 1200000,
+            'Conferencia empresarial', 80,
+            'Reserva de demostracion ya realizada.',
+            v_cliente, v_servicio_sonido
+        )
+        RETURNING id_reserva INTO v_reserva_finalizada;
+    ELSE
+        UPDATE reserva
+        SET estado = 'FINALIZADA',
+            precio_total = 1200000,
+            tipo_evento = 'Conferencia empresarial',
+            cantidad_personas = 80,
+            mensaje = 'Reserva de demostracion ya realizada.'
+        WHERE id_reserva = v_reserva_finalizada;
+    END IF;
 
-    INSERT INTO reserva
-    (fecha_hora, estado, precio_total, tipo_evento,
-     cantidad_personas, mensaje, id_usuario, id_servicio)
-    VALUES
-    ('2026-12-20 16:00:00', 'PENDIENTE', 350000.00,
-     'Quinceañero', 60, 'Preferimos tonos lavanda y blanco.',
-     usr_sofia, serv_decoracion)
-    RETURNING id_reserva INTO res_sofia;
+    SELECT id_reserva INTO v_reserva_pendiente
+    FROM reserva
+    WHERE id_usuario = v_cliente
+      AND id_servicio = v_servicio_catering
+      AND fecha_hora = v_fecha_catering
+    ORDER BY id_reserva
+    LIMIT 1;
 
+    IF v_reserva_pendiente IS NULL THEN
+        INSERT INTO reserva (
+            fecha_hora, estado, precio_total, tipo_evento,
+            cantidad_personas, mensaje, id_usuario, id_servicio
+        )
+        VALUES (
+            v_fecha_catering, 'PENDIENTE', 1800000,
+            'Boda en jardin', 60,
+            'Solicito informacion sobre el menu y montaje.',
+            v_cliente, v_servicio_catering
+        )
+        RETURNING id_reserva INTO v_reserva_pendiente;
+    ELSE
+        UPDATE reserva
+        SET estado = 'PENDIENTE',
+            precio_total = 1800000,
+            tipo_evento = 'Boda en jardin',
+            cantidad_personas = 60,
+            mensaje = 'Solicito informacion sobre el menu y montaje.'
+        WHERE id_reserva = v_reserva_pendiente;
+    END IF;
 
-    -- =====================================================
-    -- 12. DETALLE DE SERVICIOS EN RESERVAS
-    -- =====================================================
+    SELECT id_reserva INTO v_reserva_decoracion
+    FROM reserva
+    WHERE id_usuario = v_cliente
+      AND id_servicio = v_servicio_decoracion
+      AND fecha_hora = v_fecha_decoracion
+    ORDER BY id_reserva
+    LIMIT 1;
+
+    IF v_reserva_decoracion IS NULL THEN
+        INSERT INTO reserva (
+            fecha_hora, estado, precio_total, tipo_evento,
+            cantidad_personas, mensaje, id_usuario, id_servicio
+        )
+        VALUES (
+            v_fecha_decoracion, 'PENDIENTE', 850000,
+            'Boda en jardin', 60,
+            'Busco una decoracion floral en tonos claros.',
+            v_cliente, v_servicio_decoracion
+        )
+        RETURNING id_reserva INTO v_reserva_decoracion;
+    ELSE
+        UPDATE reserva
+        SET estado = 'PENDIENTE',
+            precio_total = 850000,
+            tipo_evento = 'Boda en jardin',
+            cantidad_personas = 60,
+            mensaje = 'Busco una decoracion floral en tonos claros.'
+        WHERE id_reserva = v_reserva_decoracion;
+    END IF;
 
     INSERT INTO servicio_reserva (id_reserva, id_evento, id_servicio)
-    VALUES (res_carlos, ev_boda, serv_buffet);
+    VALUES (v_reserva_finalizada, v_evento_conferencia, v_servicio_sonido)
+    ON CONFLICT (id_reserva, id_servicio)
+    DO UPDATE SET id_evento = EXCLUDED.id_evento;
 
     INSERT INTO servicio_reserva (id_reserva, id_evento, id_servicio)
-    VALUES (res_laura, ev_lanzamiento, serv_pantallas);
+    VALUES (v_reserva_pendiente, v_evento_boda, v_servicio_catering)
+    ON CONFLICT (id_reserva, id_servicio)
+    DO UPDATE SET id_evento = EXCLUDED.id_evento;
 
     INSERT INTO servicio_reserva (id_reserva, id_evento, id_servicio)
-    VALUES (res_sofia, ev_quince, serv_decoracion);
+    VALUES (v_reserva_decoracion, v_evento_boda, v_servicio_decoracion)
+    ON CONFLICT (id_reserva, id_servicio)
+    DO UPDATE SET id_evento = EXCLUDED.id_evento;
 
+    INSERT INTO resena (
+        fecha_resena, descripcion_resena, calificacion,
+        respuesta_empresa, id_reserva, estado_moderacion
+    )
+    SELECT
+        CURRENT_DATE - 29,
+        'Excelente servicio y muy buena calidad de sonido.',
+        5,
+        'Gracias por elegirnos para su evento.',
+        v_reserva_finalizada,
+        'APROBADO'
+    WHERE NOT EXISTS (
+        SELECT 1 FROM resena WHERE id_reserva = v_reserva_finalizada
+    );
 
-    -- =====================================================
-    -- 13. RESENAS
-    -- =====================================================
+    INSERT INTO favorito (id_usuario, id_empresa)
+    VALUES (v_cliente, v_empresa)
+    ON CONFLICT (id_usuario, id_empresa) DO NOTHING;
 
-    INSERT INTO resena
-    (fecha_resena, descripcion_resena, calificacion,
-     respuesta_empresa, id_reserva)
+    INSERT INTO notificacion (id_usuario, titulo, mensaje, leida, creada_en)
+    SELECT
+        v_cliente,
+        'Bienvenido a TuEvento',
+        'Explora empresas y servicios para planear tu evento.',
+        FALSE,
+        CURRENT_TIMESTAMP
+    WHERE NOT EXISTS (
+        SELECT 1
+        FROM notificacion
+        WHERE id_usuario = v_cliente
+          AND titulo = 'Bienvenido a TuEvento'
+    );
+
+    INSERT INTO mensaje (
+        id_remitente, id_destinatario, id_empresa, contenido, creado_en
+    )
+    SELECT
+        v_cliente, v_usuario_empresa, v_empresa,
+        'Hola, quisiera conocer mas sobre sus servicios para bodas.',
+        CURRENT_TIMESTAMP - INTERVAL '1 hour'
+    WHERE NOT EXISTS (
+        SELECT 1
+        FROM mensaje
+        WHERE id_remitente = v_cliente
+          AND id_destinatario = v_usuario_empresa
+          AND id_empresa = v_empresa
+          AND contenido =
+              'Hola, quisiera conocer mas sobre sus servicios para bodas.'
+    );
+
+    INSERT INTO mensaje (
+        id_remitente, id_destinatario, id_empresa, contenido, creado_en
+    )
+    SELECT
+        v_usuario_empresa, v_cliente, v_empresa,
+        'Con gusto, ofrecemos catering y decoracion para tu celebracion.',
+        CURRENT_TIMESTAMP
+    WHERE NOT EXISTS (
+        SELECT 1
+        FROM mensaje
+        WHERE id_remitente = v_usuario_empresa
+          AND id_destinatario = v_cliente
+          AND id_empresa = v_empresa
+          AND contenido =
+              'Con gusto, ofrecemos catering y decoracion para tu celebracion.'
+    );
+
+    INSERT INTO suscripcion (
+        id_empresa, estado, fecha_inicio, fecha_vencimiento,
+        plan, precio_mensual
+    )
+    VALUES (
+        v_empresa, 'ACTIVA', CURRENT_DATE - 30,
+        CURRENT_DATE + 30, 'MENSUAL', 99000
+    )
+    ON CONFLICT (id_empresa) DO UPDATE SET
+        estado = EXCLUDED.estado,
+        fecha_inicio = EXCLUDED.fecha_inicio,
+        fecha_vencimiento = EXCLUDED.fecha_vencimiento,
+        plan = EXCLUDED.plan,
+        precio_mensual = EXCLUDED.precio_mensual;
+
+    INSERT INTO permiso (rol, codigo)
     VALUES
-    ('2026-10-06', 'Excelente servicio y atencion.', 5,
-     'Gracias por confiar en nosotros. Nos alegra que hayan disfrutado el servicio.',
-     res_carlos);
+        ('administrador', 'gestionar_usuarios'),
+        ('administrador', 'moderar_contenido'),
+        ('empresa', 'gestionar_servicios')
+    ON CONFLICT (rol, codigo) DO NOTHING;
 
-    INSERT INTO resena
-    (fecha_resena, descripcion_resena, calificacion, id_reserva)
-    VALUES
-    ('2026-10-16', 'Muy buena calidad del montaje.', 4,
-     res_laura);
+    INSERT INTO pago (
+        id_empresa, monto, estado, proveedor,
+        referencia_externa, creado_en
+    )
+    SELECT
+        v_empresa, 99000, 'CONFIRMADO', 'DEMO',
+        'DEMO-TUEVENTO-SUSCRIPCION',
+        CURRENT_TIMESTAMP - INTERVAL '7 days'
+    WHERE NOT EXISTS (
+        SELECT 1
+        FROM pago
+        WHERE referencia_externa = 'DEMO-TUEVENTO-SUSCRIPCION'
+    );
 
-END $$;
+    INSERT INTO bitacora_auditoria (
+        id_administrador, accion, recurso, detalle
+    )
+    SELECT
+        v_admin, 'DEMO', 'instalacion',
+        'Registro de ejemplo para la presentacion de TuEvento.'
+    WHERE NOT EXISTS (
+        SELECT 1
+        FROM bitacora_auditoria
+        WHERE id_administrador = v_admin
+          AND accion = 'DEMO'
+          AND recurso = 'instalacion'
+          AND detalle =
+              'Registro de ejemplo para la presentacion de TuEvento.'
+    );
+END
+$$;
 
 COMMIT;

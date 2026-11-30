@@ -40,6 +40,7 @@ CREATE TABLE empresa (
     descripcion_empresa TEXT,
     contacto_empresa VARCHAR(100),
     direccion_empresa VARCHAR(200),
+    logo_filename VARCHAR(100),
     id_ciudad INTEGER NOT NULL
         REFERENCES ciudad(id_ciudad)
         ON DELETE RESTRICT ON UPDATE CASCADE,
@@ -48,6 +49,8 @@ CREATE TABLE empresa (
         ON DELETE CASCADE ON UPDATE CASCADE,
     estado VARCHAR(30) NOT NULL DEFAULT 'ACTIVA',
     suspendida_hasta TIMESTAMP,
+    aprobada BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMP,
     CONSTRAINT ck_empresa_estado
         CHECK (estado IN ('ACTIVA', 'BLOQUEADA', 'SUSPENDIDA'))
 );
@@ -248,6 +251,14 @@ CREATE TABLE bitacora_auditoria (
     fecha_hora TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE alerta_seguridad (
+    id_alerta SERIAL PRIMARY KEY,
+    tipo VARCHAR(100) NOT NULL,
+    descripcion VARCHAR(500) NOT NULL,
+    usuario VARCHAR(200),
+    fecha_hora TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
 CREATE UNIQUE INDEX uq_usuario_correo_lower
     ON usuario (LOWER(correo_usuario));
 CREATE UNIQUE INDEX uq_categoria_nombre_lower
@@ -271,20 +282,13 @@ CREATE INDEX idx_notificacion_usuario_leida ON notificacion (id_usuario, leida);
 CREATE INDEX idx_pago_empresa ON pago (id_empresa);
 CREATE INDEX idx_pago_estado ON pago (estado);
 CREATE INDEX idx_suscripcion_estado ON suscripcion (estado);
-
-CREATE FUNCTION impedir_modificacion_auditoria()
-RETURNS TRIGGER AS $$
-BEGIN
-    RAISE EXCEPTION 'La bitacora de auditoria es inmutable';
-END;
-$$ LANGUAGE plpgsql;
-
-CREATE TRIGGER trg_bitacora_solo_lectura_update
-BEFORE UPDATE ON bitacora_auditoria
-FOR EACH ROW EXECUTE FUNCTION impedir_modificacion_auditoria();
-
-CREATE TRIGGER trg_bitacora_solo_lectura_delete
-BEFORE DELETE ON bitacora_auditoria
-FOR EACH ROW EXECUTE FUNCTION impedir_modificacion_auditoria();
+CREATE INDEX idx_empresa_estado_aprobada
+    ON empresa (estado, aprobada);
+CREATE INDEX idx_resena_servicio_fecha
+    ON resena (fecha_resena, calificacion);
+CREATE INDEX idx_alerta_seguridad_fecha
+    ON alerta_seguridad (fecha_hora DESC);
+CREATE INDEX idx_bitacora_accion_fecha
+    ON bitacora_auditoria (accion, fecha_hora);
 
 COMMIT;

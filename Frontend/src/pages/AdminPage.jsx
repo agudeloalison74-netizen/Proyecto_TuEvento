@@ -13,6 +13,13 @@ function AdminPage() {
     const [empresas, setEmpresas] = useState([]);
     const [filtroEmpresas, setFiltroEmpresas] = useState("");
     const [reservas, setReservas] = useState([]);
+    const [departamentos, setDepartamentos] = useState([]);
+    const [ciudades, setCiudades] = useState([]);
+    const [nombreDepartamento, setNombreDepartamento] = useState("");
+    const [nombreCiudad, setNombreCiudad] = useState("");
+    const [idDepartamentoCiudad, setIdDepartamentoCiudad] = useState("");
+    const [guardandoUbicacion, setGuardandoUbicacion] = useState(false);
+    const [errorUbicaciones, setErrorUbicaciones] = useState("");
     const [eventosSupervision, setEventosSupervision] = useState([]);
     const [auditoria, setAuditoria] = useState([]);
     const [alertasSeguridad, setAlertasSeguridad] = useState([]);
@@ -35,8 +42,25 @@ function AdminPage() {
     const [filtroModeracion, setFiltroModeracion] = useState("TODOS");
     const [motivosRechazo, setMotivosRechazo] = useState({});
     const [muestraModerando, setMuestraModerando] = useState(null);
-    const [fechaInicio, setFechaInicio] = useState("");
-    const [fechaFin, setFechaFin] = useState("");
+    const [categoriaNueva, setCategoriaNueva] = useState({
+        nombre_categoria: "",
+        descripcion_categoria: ""
+    });
+    const [guardandoCategoria, setGuardandoCategoria] = useState(false);
+    const [errorCategoria, setErrorCategoria] = useState("");
+    const [mensajeCategoria, setMensajeCategoria] = useState("");
+    const [mostrarRegistroAdmin, setMostrarRegistroAdmin] = useState(false);
+    const [nuevoAdministrador, setNuevoAdministrador] = useState({
+        nombre_usuario: "",
+        apellido_usuario: "",
+        correo_usuario: "",
+        telefono_usuario: "",
+        contrasena_usuario: "",
+        confirmar_contrasena: ""
+    });
+    const [guardandoAdministrador, setGuardandoAdministrador] = useState(false);
+    const [errorRegistroAdmin, setErrorRegistroAdmin] = useState("");
+    const [administradorRegistrado, setAdministradorRegistrado] = useState(null);
 
     useEffect(() => {
         try {
@@ -52,46 +76,101 @@ function AdminPage() {
         setError("");
 
         try {
-            const [
-                respuestaUsuarios,
-                respuestaEmpresas,
-                respuestaReservas,
-                respuestaEventos,
-                respuestaCategorias,
-                respuestaEstadisticas,
-                respuestaSuscripciones,
-                respuestaMuestras,
-                respuestaResenas,
-                respuestaAuditoria,
-                respuestaAlertas,
-                respuestaPermisos
-            ] = await Promise.all([
-                api.get("/usuarios/"),
-                api.get("/empresas/"),
-                api.get("/reservas/"),
-                api.get("/admin/eventos"),
-                api.get("/categorias/"),
-                api.get("/admin/estadisticas"),
-                api.get("/admin/suscripciones/"),
-                api.get("/admin/moderacion/muestras"),
-                api.get("/admin/moderacion/resenas"),
-                api.get("/auditoria/"),
-                api.get("/auditoria/alertas"),
-                api.get("/permisos/")
-            ]);
+            const solicitudes = [
+                {
+                    nombre: "usuarios",
+                    solicitud: api.get("/usuarios/"),
+                    actualizar: setUsuarios
+                },
+                {
+                    nombre: "empresas",
+                    solicitud: api.get("/admin/empresas"),
+                    actualizar: setEmpresas
+                },
+                {
+                    nombre: "reservas",
+                    solicitud: api.get("/reservas/"),
+                    actualizar: setReservas
+                },
+                {
+                    nombre: "eventos",
+                    solicitud: api.get("/admin/eventos"),
+                    actualizar: setEventosSupervision
+                },
+                {
+                    nombre: "categorías",
+                    solicitud: api.get("/categorias/"),
+                    actualizar: setCategorias
+                },
+                {
+                    nombre: "departamentos",
+                    solicitud: api.get("/departamentos/"),
+                    actualizar: setDepartamentos
+                },
+                {
+                    nombre: "ciudades",
+                    solicitud: api.get("/ciudades/"),
+                    actualizar: setCiudades
+                },
+                {
+                    nombre: "estadísticas",
+                    solicitud: api.get("/admin/estadisticas"),
+                    actualizar: setEstadisticas
+                },
+                {
+                    nombre: "suscripciones",
+                    solicitud: api.get("/admin/suscripciones/"),
+                    actualizar: setSuscripciones
+                },
+                {
+                    nombre: "muestras",
+                    solicitud: api.get("/admin/moderacion/muestras"),
+                    actualizar: setMuestrasModeracion
+                },
+                {
+                    nombre: "reseñas",
+                    solicitud: api.get("/admin/moderacion/resenas"),
+                    actualizar: setResenasModeracion
+                },
+                {
+                    nombre: "auditoría",
+                    solicitud: api.get("/auditoria/"),
+                    actualizar: setAuditoria
+                },
+                {
+                    nombre: "alertas de seguridad",
+                    solicitud: api.get("/auditoria/alertas"),
+                    actualizar: setAlertasSeguridad
+                },
+                {
+                    nombre: "permisos",
+                    solicitud: api.get("/permisos/"),
+                    actualizar: setPermisos
+                }
+            ];
+            const resultados = await Promise.allSettled(
+                solicitudes.map(({ solicitud }) => solicitud)
+            );
+            const erroresCarga = [];
 
-            setUsuarios(respuestaUsuarios.data);
-            setEmpresas(respuestaEmpresas.data);
-            setReservas(respuestaReservas.data);
-            setEventosSupervision(respuestaEventos.data);
-            setCategorias(respuestaCategorias.data);
-            setEstadisticas(respuestaEstadisticas.data);
-            setSuscripciones(respuestaSuscripciones.data);
-            setMuestrasModeracion(respuestaMuestras.data);
-            setResenasModeracion(respuestaResenas.data);
-            setAuditoria(respuestaAuditoria.data);
-            setAlertasSeguridad(respuestaAlertas.data);
-            setPermisos(respuestaPermisos.data);
+            resultados.forEach((resultado, indice) => {
+                const solicitud = solicitudes[indice];
+                if (resultado.status === "fulfilled") {
+                    solicitud.actualizar(resultado.value.data);
+                    return;
+                }
+
+                const detalle = resultado.reason?.response?.data?.detail;
+                erroresCarga.push(
+                    `${solicitud.nombre}${typeof detalle === "string" ? `: ${detalle}` : ""}`
+                );
+            });
+
+            if (erroresCarga.length > 0) {
+                setError(
+                    `No se pudieron cargar algunos datos: ${erroresCarga.join("; ")}.`
+                );
+            }
         } catch (errorCarga) {
             setError(
                 errorCarga.response?.data?.detail ||
@@ -105,6 +184,136 @@ function AdminPage() {
     useEffect(() => {
         cargarDatos();
     }, []);
+
+    const recargarUbicaciones = async () => {
+        const [respuestaDepartamentos, respuestaCiudades] = await Promise.all([
+            api.get("/departamentos/"),
+            api.get("/ciudades/")
+        ]);
+        setDepartamentos(respuestaDepartamentos.data);
+        setCiudades(respuestaCiudades.data);
+    };
+
+    const crearDepartamento = async (evento) => {
+        evento.preventDefault();
+        setGuardandoUbicacion(true);
+        setErrorUbicaciones("");
+        try {
+            await api.post("/departamentos/", {
+                nombre_departamento: nombreDepartamento.trim()
+            });
+            setNombreDepartamento("");
+            await recargarUbicaciones();
+        } catch (errorCrear) {
+            setErrorUbicaciones(
+                errorCrear.response?.data?.detail ||
+                "No se pudo registrar el departamento."
+            );
+        } finally {
+            setGuardandoUbicacion(false);
+        }
+    };
+
+    const crearCiudad = async (evento) => {
+        evento.preventDefault();
+        setGuardandoUbicacion(true);
+        setErrorUbicaciones("");
+        try {
+            await api.post("/ciudades/", {
+                nombre_ciudad: nombreCiudad.trim(),
+                id_departamento: Number(idDepartamentoCiudad)
+            });
+            setNombreCiudad("");
+            setIdDepartamentoCiudad("");
+            await recargarUbicaciones();
+        } catch (errorCrear) {
+            setErrorUbicaciones(
+                errorCrear.response?.data?.detail ||
+                "No se pudo registrar la ciudad."
+            );
+        } finally {
+            setGuardandoUbicacion(false);
+        }
+    };
+
+    const crearCategoria = async (evento) => {
+        evento.preventDefault();
+        setGuardandoCategoria(true);
+        setErrorCategoria("");
+        setMensajeCategoria("");
+        try {
+            const respuesta = await api.post("/categorias/", {
+                nombre_categoria: categoriaNueva.nombre_categoria.trim(),
+                descripcion_categoria:
+                    categoriaNueva.descripcion_categoria.trim() || null
+            });
+            setCategorias((actuales) =>
+                [...actuales, respuesta.data].sort((a, b) =>
+                    a.nombre_categoria.localeCompare(b.nombre_categoria, "es")
+                )
+            );
+            setCategoriaNueva({
+                nombre_categoria: "",
+                descripcion_categoria: ""
+            });
+            setMensajeCategoria("La categoría se creó correctamente.");
+        } catch (errorCrear) {
+            setErrorCategoria(
+                errorCrear.response?.data?.detail ||
+                "No se pudo registrar la categoría."
+            );
+        } finally {
+            setGuardandoCategoria(false);
+        }
+    };
+
+    const cerrarRegistroAdmin = () => {
+        if (guardandoAdministrador) return;
+        setMostrarRegistroAdmin(false);
+        setErrorRegistroAdmin("");
+        setAdministradorRegistrado(null);
+        setNuevoAdministrador({
+            nombre_usuario: "",
+            apellido_usuario: "",
+            correo_usuario: "",
+            telefono_usuario: "",
+            contrasena_usuario: "",
+            confirmar_contrasena: ""
+        });
+    };
+
+    const registrarAdministrador = async (evento) => {
+        evento.preventDefault();
+        setErrorRegistroAdmin("");
+        if (
+            nuevoAdministrador.contrasena_usuario !==
+            nuevoAdministrador.confirmar_contrasena
+        ) {
+            setErrorRegistroAdmin("Las contraseñas no coinciden.");
+            return;
+        }
+
+        setGuardandoAdministrador(true);
+        try {
+            const respuesta = await api.post("/usuarios/", {
+                nombre_usuario: nuevoAdministrador.nombre_usuario.trim(),
+                apellido_usuario: nuevoAdministrador.apellido_usuario.trim(),
+                correo_usuario: nuevoAdministrador.correo_usuario.trim(),
+                telefono_usuario: nuevoAdministrador.telefono_usuario.trim(),
+                contrasena_usuario: nuevoAdministrador.contrasena_usuario,
+                rol: "ADMINISTRADOR"
+            });
+            setUsuarios((actuales) => [...actuales, respuesta.data]);
+            setAdministradorRegistrado(respuesta.data);
+        } catch (errorCrear) {
+            setErrorRegistroAdmin(
+                errorCrear.response?.data?.detail ||
+                "No se pudo registrar el administrador."
+            );
+        } finally {
+            setGuardandoAdministrador(false);
+        }
+    };
 
     const handleCerrarSesion = () => {
         cerrarSesion();
@@ -424,52 +633,6 @@ function AdminPage() {
         }
     };
 
-    const filtrarEstadisticas = async () => {
-        setError("");
-        try {
-            const respuesta = await api.get("/admin/estadisticas", {
-                params: {
-                    fecha_inicio: fechaInicio || undefined,
-                    fecha_fin: fechaFin || undefined
-                }
-            });
-            setEstadisticas(respuesta.data);
-        } catch (errorFiltro) {
-            setError(
-                errorFiltro.response?.data?.detail ||
-                "No se pudieron actualizar las estadísticas."
-            );
-        }
-    };
-
-    const descargarReporteReservas = async () => {
-        setError("");
-        try {
-            const respuesta = await api.get("/admin/reportes/reservas.csv", {
-                params: {
-                    fecha_inicio: fechaInicio || undefined,
-                    fecha_fin: fechaFin || undefined
-                },
-                responseType: "blob"
-            });
-            const url = window.URL.createObjectURL(
-                new Blob([respuesta.data], { type: "text/csv" })
-            );
-            const enlace = document.createElement("a");
-            enlace.href = url;
-            enlace.download = "reservas_tuevento.csv";
-            document.body.appendChild(enlace);
-            enlace.click();
-            enlace.remove();
-            window.URL.revokeObjectURL(url);
-        } catch (errorDescarga) {
-            setError(
-                errorDescarga.response?.data?.detail ||
-                "No se pudo descargar el reporte de reservas."
-            );
-        }
-    };
-
     const crearPermiso = async () => {
         if (!nuevoPermisoCodigo.trim()) return;
         try {
@@ -498,40 +661,6 @@ function AdminPage() {
             setError(
                 errorPermiso.response?.data?.detail ||
                 "No se pudo eliminar el permiso."
-            );
-        }
-    };
-
-    const descargarReporte = async (tipo, formato) => {
-        setError("");
-        try {
-            const respuesta = await api.get(
-                `/admin/reportes/${tipo}.${formato}`,
-                {
-                    params: {
-                        fecha_inicio: fechaInicio || undefined,
-                        fecha_fin: fechaFin || undefined
-                    },
-                    responseType: "blob"
-                }
-            );
-            const tipoContenido = formato === "xlsx"
-                ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-                : "text/csv";
-            const url = window.URL.createObjectURL(
-                new Blob([respuesta.data], { type: tipoContenido })
-            );
-            const enlace = document.createElement("a");
-            enlace.href = url;
-            enlace.download = `${tipo}_tuevento.${formato}`;
-            document.body.appendChild(enlace);
-            enlace.click();
-            enlace.remove();
-            window.URL.revokeObjectURL(url);
-        } catch (errorDescarga) {
-            setError(
-                errorDescarga.response?.data?.detail ||
-                `No se pudo descargar el reporte ${tipo}.`
             );
         }
     };
@@ -656,62 +785,35 @@ function AdminPage() {
                     )}
                 </section>
 
-                <section className="admin-report-controls" aria-label="Filtros de estadísticas">
-                    <label>
-                        Desde
-                        <input
-                            type="date"
-                            value={fechaInicio}
-                            onChange={(event) => setFechaInicio(event.target.value)}
-                        />
-                    </label>
-                    <label>
-                        Hasta
-                        <input
-                            type="date"
-                            value={fechaFin}
-                            onChange={(event) => setFechaFin(event.target.value)}
-                        />
-                    </label>
-                    <button type="button" onClick={filtrarEstadisticas}>
-                        Actualizar período
-                    </button>
-                    <button type="button" onClick={descargarReporteReservas}>
-                        Descargar reservas CSV
-                    </button>
-                    {["empresas", "suscripciones", "eventos"].map((tipo) => (
-                        <div key={tipo} className="admin-report-download">
-                            <button
-                                type="button"
-                                onClick={() => descargarReporte(tipo, "csv")}
-                            >
-                                {tipo} CSV
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => descargarReporte(tipo, "xlsx")}
-                            >
-                                {tipo} Excel
-                            </button>
-                        </div>
-                    ))}
-                </section>
-
                 <section className="admin-management">
                     <div className="admin-management-heading">
                         <div>
                             <span className="admin-eyebrow">GESTIÓN</span>
                             <h2>Directorio de TuEvento</h2>
                         </div>
-                        <button
-                            type="button"
-                            className="admin-refresh"
-                            onClick={cargarDatos}
-                            disabled={cargando}
-                        >
-                            <i className="bi bi-arrow-clockwise" aria-hidden="true"></i>
-                            Actualizar
-                        </button>
+                        <div className="admin-management-actions">
+                            <button
+                                type="button"
+                                className="admin-create-button"
+                                onClick={() => {
+                                    setErrorRegistroAdmin("");
+                                    setAdministradorRegistrado(null);
+                                    setMostrarRegistroAdmin(true);
+                                }}
+                            >
+                                <i className="bi bi-person-plus" aria-hidden="true"></i>
+                                Registrar administrador
+                            </button>
+                            <button
+                                type="button"
+                                className="admin-refresh"
+                                onClick={cargarDatos}
+                                disabled={cargando}
+                            >
+                                <i className="bi bi-arrow-clockwise" aria-hidden="true"></i>
+                                Actualizar
+                            </button>
+                        </div>
                     </div>
 
                     <div className="admin-tabs" role="tablist" aria-label="Secciones de gestión">
@@ -754,6 +856,16 @@ function AdminPage() {
                         >
                             <i className="bi bi-tags" aria-hidden="true"></i>
                             Categorías
+                        </button>
+                        <button
+                            type="button"
+                            role="tab"
+                            aria-selected={seccion === "ubicaciones"}
+                            className={seccion === "ubicaciones" ? "active" : ""}
+                            onClick={() => setSeccion("ubicaciones")}
+                        >
+                            <i className="bi bi-geo-alt" aria-hidden="true"></i>
+                            Ubicaciones
                         </button>
                         <button
                             type="button"
@@ -870,7 +982,7 @@ function AdminPage() {
                                             </tr>
                                         ))}
                                         {usuarios.length === 0 && (
-                                            <tr><td colSpan="4" className="admin-empty">No hay usuarios registrados.</td></tr>
+                                            <tr><td colSpan="5" className="admin-empty">No hay usuarios registrados.</td></tr>
                                         )}
                                     </tbody>
                                 </table>
@@ -892,6 +1004,7 @@ function AdminPage() {
                                             <th>NIT</th>
                                             <th>Contacto</th>
                                             <th>Estado</th>
+                                            <th>Aprobación</th>
                                             <th>Acciones</th>
                                         </tr>
                                     </thead>
@@ -902,6 +1015,13 @@ function AdminPage() {
                                                 <td>{empresa.id_empresa}</td>
                                                 <td>{empresa.contacto_empresa || "Sin contacto"}</td>
                                                 <td>{empresa.estado || "ACTIVA"}</td>
+                                                <td>
+                                                    <span
+                                                        className={`admin-role ${empresa.aprobada ? "approved" : "pending"}`}
+                                                    >
+                                                        {empresa.aprobada ? "Aprobada" : "Pendiente"}
+                                                    </span>
+                                                </td>
                                                 <td className="admin-actions">
                                                     <button
                                                         type="button"
@@ -940,7 +1060,7 @@ function AdminPage() {
                                             </tr>
                                         ))}
                                         {empresasFiltradas.length === 0 && (
-                                            <tr><td colSpan="5" className="admin-empty">No hay empresas que coincidan con la búsqueda.</td></tr>
+                                            <tr><td colSpan="6" className="admin-empty">No hay empresas que coincidan con la búsqueda.</td></tr>
                                         )}
                                     </tbody>
                                 </table>
@@ -983,44 +1103,216 @@ function AdminPage() {
                                     </table>
                                 </>
                             ) : seccion === "categorias" ? (
-                                <table className="admin-table">
-                                    <thead>
-                                        <tr>
-                                            <th>Categoría</th>
-                                            <th>Descripción</th>
-                                            <th>Acciones</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {categorias.map((categoria) => (
-                                            <tr key={categoria.id_categoria}>
-                                                <td>{categoria.nombre_categoria}</td>
-                                                <td>{categoria.descripcion_categoria || "Sin descripción"}</td>
-                                                <td className="admin-actions">
-                                                    <button
-                                                        type="button"
-                                                        className="admin-icon-button edit"
-                                                        aria-label={`Editar ${categoria.nombre_categoria}`}
-                                                        onClick={() => handleEditarCategoria(categoria)}
-                                                    >
-                                                        <i className="bi bi-pencil-square" aria-hidden="true"></i>
-                                                    </button>
-                                                    <button
-                                                        type="button"
-                                                        className="admin-icon-button delete"
-                                                        aria-label={`Eliminar ${categoria.nombre_categoria}`}
-                                                        onClick={() => handleEliminarCategoria(categoria)}
-                                                    >
-                                                        <i className="bi bi-trash3" aria-hidden="true"></i>
-                                                    </button>
-                                                </td>
+                                <>
+                                    <form
+                                        className="admin-category-form"
+                                        onSubmit={crearCategoria}
+                                    >
+                                        <label>
+                                            Nombre de la categoría
+                                            <input
+                                                required
+                                                maxLength="100"
+                                                value={categoriaNueva.nombre_categoria}
+                                                onChange={(evento) => {
+                                                    setCategoriaNueva((actual) => ({
+                                                        ...actual,
+                                                        nombre_categoria: evento.target.value
+                                                    }));
+                                                    setErrorCategoria("");
+                                                    setMensajeCategoria("");
+                                                }}
+                                            />
+                                        </label>
+                                        <label>
+                                            Descripción
+                                            <input
+                                                value={categoriaNueva.descripcion_categoria}
+                                                onChange={(evento) => {
+                                                    setCategoriaNueva((actual) => ({
+                                                        ...actual,
+                                                        descripcion_categoria: evento.target.value
+                                                    }));
+                                                    setErrorCategoria("");
+                                                    setMensajeCategoria("");
+                                                }}
+                                            />
+                                        </label>
+                                        <button type="submit" disabled={guardandoCategoria}>
+                                            <i className="bi bi-plus-lg" aria-hidden="true"></i>
+                                            {guardandoCategoria ? "Guardando..." : "Crear categoría"}
+                                        </button>
+                                    </form>
+                                    {errorCategoria && (
+                                        <p className="admin-message error" role="alert">
+                                            {errorCategoria}
+                                        </p>
+                                    )}
+                                    {mensajeCategoria && (
+                                        <p className="admin-message success" role="status">
+                                            {mensajeCategoria}
+                                        </p>
+                                    )}
+                                    <table className="admin-table">
+                                        <thead>
+                                            <tr>
+                                                <th>Categoría</th>
+                                                <th>Descripción</th>
+                                                <th>Acciones</th>
                                             </tr>
-                                        ))}
-                                        {categorias.length === 0 && (
-                                            <tr><td colSpan="3" className="admin-empty">No hay categorías registradas.</td></tr>
-                                        )}
-                                    </tbody>
-                                </table>
+                                        </thead>
+                                        <tbody>
+                                            {categorias.map((categoria) => (
+                                                <tr key={categoria.id_categoria}>
+                                                    <td>{categoria.nombre_categoria}</td>
+                                                    <td>{categoria.descripcion_categoria || "Sin descripción"}</td>
+                                                    <td className="admin-actions">
+                                                        <button
+                                                            type="button"
+                                                            className="admin-icon-button edit"
+                                                            aria-label={`Editar ${categoria.nombre_categoria}`}
+                                                            onClick={() => handleEditarCategoria(categoria)}
+                                                        >
+                                                            <i className="bi bi-pencil-square" aria-hidden="true"></i>
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            className="admin-icon-button delete"
+                                                            aria-label={`Eliminar ${categoria.nombre_categoria}`}
+                                                            onClick={() => handleEliminarCategoria(categoria)}
+                                                        >
+                                                            <i className="bi bi-trash3" aria-hidden="true"></i>
+                                                        </button>
+                                                    </td>
+                                                </tr>
+                                            ))}
+                                            {categorias.length === 0 && (
+                                                <tr><td colSpan="3" className="admin-empty">No hay categorías registradas.</td></tr>
+                                            )}
+                                        </tbody>
+                                    </table>
+                                </>
+                            ) : seccion === "ubicaciones" ? (
+                                <div className="admin-locations">
+                                    {errorUbicaciones && (
+                                        <p className="admin-message error" role="alert">
+                                            {errorUbicaciones}
+                                        </p>
+                                    )}
+                                    <div className="admin-locations-forms">
+                                        <form
+                                            className="admin-location-form"
+                                            onSubmit={crearDepartamento}
+                                        >
+                                            <h3>Crear departamento</h3>
+                                            <label>
+                                                Nombre del departamento
+                                                <input
+                                                    value={nombreDepartamento}
+                                                    onChange={(evento) =>
+                                                        setNombreDepartamento(evento.target.value)
+                                                    }
+                                                    required
+                                                />
+                                            </label>
+                                            <button
+                                                type="submit"
+                                                disabled={guardandoUbicacion}
+                                            >
+                                                {guardandoUbicacion ? "Guardando..." : "Crear departamento"}
+                                            </button>
+                                        </form>
+                                        <form
+                                            className="admin-location-form"
+                                            onSubmit={crearCiudad}
+                                        >
+                                            <h3>Crear ciudad</h3>
+                                            <label>
+                                                Nombre de la ciudad
+                                                <input
+                                                    value={nombreCiudad}
+                                                    onChange={(evento) =>
+                                                        setNombreCiudad(evento.target.value)
+                                                    }
+                                                    required
+                                                />
+                                            </label>
+                                            <label>
+                                                Departamento
+                                                <select
+                                                    value={idDepartamentoCiudad}
+                                                    onChange={(evento) =>
+                                                        setIdDepartamentoCiudad(evento.target.value)
+                                                    }
+                                                    required
+                                                >
+                                                    <option value="">Selecciona un departamento</option>
+                                                    {departamentos.map((departamento) => (
+                                                        <option
+                                                            key={departamento.id_departamento}
+                                                            value={departamento.id_departamento}
+                                                        >
+                                                            {departamento.nombre_departamento}
+                                                        </option>
+                                                    ))}
+                                                </select>
+                                            </label>
+                                            <button
+                                                type="submit"
+                                                disabled={
+                                                    guardandoUbicacion ||
+                                                    departamentos.length === 0
+                                                }
+                                            >
+                                                {guardandoUbicacion ? "Guardando..." : "Crear ciudad"}
+                                            </button>
+                                        </form>
+                                    </div>
+                                    <div className="admin-locations-tables">
+                                        <div>
+                                            <h3>Departamentos registrados</h3>
+                                            <table className="admin-table">
+                                                <thead>
+                                                    <tr><th>ID</th><th>Departamento</th></tr>
+                                                </thead>
+                                                <tbody>
+                                                    {departamentos.map((departamento) => (
+                                                        <tr key={departamento.id_departamento}>
+                                                            <td>{departamento.id_departamento}</td>
+                                                            <td>{departamento.nombre_departamento}</td>
+                                                        </tr>
+                                                    ))}
+                                                    {departamentos.length === 0 && (
+                                                        <tr><td colSpan="2" className="admin-empty">No hay departamentos registrados.</td></tr>
+                                                    )}
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                        <div>
+                                            <h3>Ciudades registradas</h3>
+                                            <table className="admin-table">
+                                                <thead>
+                                                    <tr><th>Ciudad</th><th>Departamento</th></tr>
+                                                </thead>
+                                                <tbody>
+                                                    {ciudades.map((ciudad) => (
+                                                        <tr key={ciudad.id_ciudad}>
+                                                            <td>{ciudad.nombre_ciudad}</td>
+                                                            <td>
+                                                                {departamentos.find(
+                                                                    (item) => item.id_departamento === ciudad.id_departamento
+                                                                )?.nombre_departamento || "No disponible"}
+                                                            </td>
+                                                        </tr>
+                                                    ))}
+                                                    {ciudades.length === 0 && (
+                                                        <tr><td colSpan="2" className="admin-empty">No hay ciudades registradas.</td></tr>
+                                                    )}
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </div>
+                                </div>
                             ) : seccion === "auditoria" ? (
                                 <>
                                     <label className="admin-filter">
@@ -1470,6 +1762,175 @@ function AdminPage() {
                                 </button>
                             </div>
                         </form>
+                    </section>
+                </div>
+            )}
+            {mostrarRegistroAdmin && (
+                <div
+                    className="admin-modal-backdrop"
+                    onMouseDown={(evento) => {
+                        if (
+                            evento.target === evento.currentTarget &&
+                            !guardandoAdministrador
+                        ) {
+                            cerrarRegistroAdmin();
+                        }
+                    }}
+                >
+                    <section
+                        className="admin-modal"
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="admin-create-title"
+                    >
+                        <button
+                            type="button"
+                            className="admin-modal-close"
+                            aria-label="Cerrar"
+                            onClick={cerrarRegistroAdmin}
+                            disabled={guardandoAdministrador}
+                        >
+                            <i className="bi bi-x-lg" aria-hidden="true"></i>
+                        </button>
+                        <span className="admin-eyebrow">ACCESO ADMINISTRATIVO</span>
+                        <h2 id="admin-create-title">Registrar administrador</h2>
+                        {administradorRegistrado ? (
+                            <div className="admin-registration-success" role="status">
+                                <p>
+                                    Se creó la cuenta administrativa de{" "}
+                                    <strong>
+                                        {administradorRegistrado.nombre_usuario}{" "}
+                                        {administradorRegistrado.apellido_usuario}
+                                    </strong>.
+                                </p>
+                                <button
+                                    type="button"
+                                    className="admin-save"
+                                    onClick={cerrarRegistroAdmin}
+                                >
+                                    Listo
+                                </button>
+                            </div>
+                        ) : (
+                            <>
+                                <p className="admin-modal-description">
+                                    Esta cuenta tendrá acceso al panel de administración.
+                                </p>
+                                {errorRegistroAdmin && (
+                                    <p className="admin-modal-error" role="alert">
+                                        {errorRegistroAdmin}
+                                    </p>
+                                )}
+                                <form onSubmit={registrarAdministrador}>
+                                    <label>
+                                        Nombre
+                                        <input
+                                            name="nombre_usuario"
+                                            required
+                                            maxLength="100"
+                                            autoComplete="given-name"
+                                            value={nuevoAdministrador.nombre_usuario}
+                                            onChange={(evento) => setNuevoAdministrador({
+                                                ...nuevoAdministrador,
+                                                nombre_usuario: evento.target.value
+                                            })}
+                                        />
+                                    </label>
+                                    <label>
+                                        Apellido
+                                        <input
+                                            name="apellido_usuario"
+                                            required
+                                            maxLength="100"
+                                            autoComplete="family-name"
+                                            value={nuevoAdministrador.apellido_usuario}
+                                            onChange={(evento) => setNuevoAdministrador({
+                                                ...nuevoAdministrador,
+                                                apellido_usuario: evento.target.value
+                                            })}
+                                        />
+                                    </label>
+                                    <label>
+                                        Correo electrónico
+                                        <input
+                                            name="correo_usuario"
+                                            type="email"
+                                            required
+                                            autoComplete="email"
+                                            value={nuevoAdministrador.correo_usuario}
+                                            onChange={(evento) => setNuevoAdministrador({
+                                                ...nuevoAdministrador,
+                                                correo_usuario: evento.target.value
+                                            })}
+                                        />
+                                    </label>
+                                    <label>
+                                        Teléfono
+                                        <input
+                                            name="telefono_usuario"
+                                            type="tel"
+                                            required
+                                            maxLength="30"
+                                            autoComplete="tel"
+                                            value={nuevoAdministrador.telefono_usuario}
+                                            onChange={(evento) => setNuevoAdministrador({
+                                                ...nuevoAdministrador,
+                                                telefono_usuario: evento.target.value
+                                            })}
+                                        />
+                                    </label>
+                                    <label>
+                                        Contraseña (mínimo 8 caracteres)
+                                        <input
+                                            name="contrasena_usuario"
+                                            type="password"
+                                            required
+                                            minLength="8"
+                                            autoComplete="new-password"
+                                            value={nuevoAdministrador.contrasena_usuario}
+                                            onChange={(evento) => setNuevoAdministrador({
+                                                ...nuevoAdministrador,
+                                                contrasena_usuario: evento.target.value
+                                            })}
+                                        />
+                                    </label>
+                                    <label>
+                                        Confirmar contraseña
+                                        <input
+                                            name="confirmar_contrasena"
+                                            type="password"
+                                            required
+                                            minLength="8"
+                                            autoComplete="new-password"
+                                            value={nuevoAdministrador.confirmar_contrasena}
+                                            onChange={(evento) => setNuevoAdministrador({
+                                                ...nuevoAdministrador,
+                                                confirmar_contrasena: evento.target.value
+                                            })}
+                                        />
+                                    </label>
+                                    <div className="admin-modal-actions">
+                                        <button
+                                            type="button"
+                                            className="admin-cancel"
+                                            onClick={cerrarRegistroAdmin}
+                                            disabled={guardandoAdministrador}
+                                        >
+                                            Cancelar
+                                        </button>
+                                        <button
+                                            type="submit"
+                                            className="admin-save"
+                                            disabled={guardandoAdministrador}
+                                        >
+                                            {guardandoAdministrador
+                                                ? "Creando..."
+                                                : "Crear administrador"}
+                                        </button>
+                                    </div>
+                                </form>
+                            </>
+                        )}
                     </section>
                 </div>
             )}

@@ -31,7 +31,18 @@
 
     min-height: 500px;
 
-    object-fit: cover;
+    padding: 32px;
+    background: #f7f5fb;
+    object-fit: contain;
+}
+
+.empresa-logo-placeholder {
+    display: grid;
+    place-items: center;
+    color: #6C2BD9;
+    background: #E7D4FF;
+    font-size: 72px;
+    font-weight: 800;
 }
 
 .empresa-detail-content {
@@ -139,6 +150,18 @@
     font-size: 20px;
 }
 
+.empresa-public-evento-servicios {
+    margin: 16px 0;
+    padding: 12px;
+    border-radius: 9px;
+    background: #fff;
+}
+
+.empresa-public-evento-servicios ul {
+    margin: 8px 0 0;
+    padding-left: 20px;
+}
+
 .empresa-public-evento p,
 .empresa-public-muestra p {
     margin-bottom: 0;
@@ -234,7 +257,9 @@
 
     height: 450px;
 
-    object-fit: cover;
+    padding: 32px;
+    background: #f7f5fb;
+    object-fit: contain;
 }
 
 .evento-detail-content {

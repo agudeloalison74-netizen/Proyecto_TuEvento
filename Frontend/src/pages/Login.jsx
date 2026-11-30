@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import "../styles/login.css";
 
 import { iniciarSesion } from "../services/usuarioService";
+import { procesarEventoPendiente } from "../services/carritoService";
 
 function Login() {
     const navigate = useNavigate();
@@ -120,6 +121,19 @@ function Login() {
                 rolNormalizado === "administrador"
             ) {
                 navigate("/admin");
+                return;
+            }
+
+            try {
+                if (procesarEventoPendiente()) {
+                    navigate("/mi-evento");
+                    return;
+                }
+            } catch (errorEvento) {
+                setErrorLogin(
+                    errorEvento.message ||
+                    "No se pudo recuperar el evento que seleccionaste."
+                );
                 return;
             }
 

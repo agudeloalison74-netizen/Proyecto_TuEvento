@@ -8,12 +8,11 @@ import evento1 from "./assets/img/evento1.jpg";
 import evento2 from "./assets/img/evento2.jpg";
 import evento3 from "./assets/img/evento3.jpg";
 import evento4 from "./assets/img/evento4.jpg";
-import evento5 from "./assets/img/evento5.jpg";
-import evento6 from "./assets/img/evento6.jpg";
 
 import { obtenerEmpresas } from "./services/empresaService";
 import api from "./services/api";
 import { cerrarSesion } from "./services/usuarioService";
+import AuthenticatedImage from "./components/AuthenticatedImage";
 
 const ICONOS_CATEGORIA = {
     matrimonios: "💍",
@@ -137,20 +136,6 @@ function App() {
 
 
     // =========================
-    // IMÁGENES
-    // =========================
-
-    const imagenesEmpresas = [
-        evento1,
-        evento2,
-        evento3,
-        evento4,
-        evento5,
-        evento6
-    ];
-
-
-    // =========================
     // CARGAR EMPRESAS
     // =========================
 
@@ -185,7 +170,7 @@ function App() {
                 // Preparar empresas para mostrarlas
                 const empresasPreparadas =
                     empresasBackend.map(
-                        (empresa, index) => {
+                        (empresa) => {
 
                             const ciudadEncontrada =
                                 ciudadesResponse.data.find(
@@ -209,11 +194,7 @@ function App() {
                                         ? ciudadEncontrada.nombre_ciudad
                                         : "Ciudad no disponible",
 
-                                imagen:
-                                    imagenesEmpresas[
-                                        index %
-                                        imagenesEmpresas.length
-                                    ],
+                                logo_url: empresa.logo_url,
 
                                 descripcion:
                                     empresa.descripcion_empresa ||
@@ -1142,10 +1123,21 @@ function App() {
 
                                                 <div className="company-image">
 
-                                                    <img
-                                                        src={empresa.imagen}
-                                                        alt={empresa.nombre}
-                                                    />
+                                                    {empresa.logo_url ? (
+                                                        <AuthenticatedImage
+                                                            url={empresa.logo_url}
+                                                            alt={`Logo de ${empresa.nombre}`}
+                                                            className="company-logo-image"
+                                                        />
+                                                    ) : (
+                                                        <div
+                                                            className="company-logo-placeholder"
+                                                            role="img"
+                                                            aria-label={`Logo no cargado para ${empresa.nombre}`}
+                                                        >
+                                                            {empresa.nombre.slice(0, 1).toUpperCase()}
+                                                        </div>
+                                                    )}
 
 
                                                     <button
