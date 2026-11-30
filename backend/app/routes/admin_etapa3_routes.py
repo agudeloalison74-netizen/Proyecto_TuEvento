@@ -25,6 +25,7 @@ from app.schemas.admin_etapa3_schema import (
     PagoResponse,
     SuscripcionAdminUpdate
 )
+from app.schemas.empresa_schema import EmpresaResponse
 from app.utils.auditoria import registrar_auditoria
 from app.utils.security import get_admin_user
 
@@ -40,6 +41,14 @@ def id_admin(usuario_actual: dict) -> int:
             status_code=401,
             detail="La sesión no identifica un administrador."
         ) from error
+
+
+@router.get("/empresas", response_model=list[EmpresaResponse])
+def listar_empresas_administracion(
+    db: Session = Depends(get_db),
+    usuario_actual: dict = Depends(get_admin_user)
+):
+    return db.query(Empresa).order_by(Empresa.nombre_empresa.asc()).all()
 
 
 @router.get("/eventos")

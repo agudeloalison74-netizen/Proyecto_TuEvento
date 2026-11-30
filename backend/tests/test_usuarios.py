@@ -200,6 +200,49 @@ def test_crear_usuario_requiere_administrador(client):
     assert respuesta.status_code == 403
 
 
+def test_solo_administrador_puede_registrar_otro_administrador(client):
+    usuario_cliente = datos_usuario()
+    registro = client.post(
+        "/api/v1/usuarios/auth/registro",
+        json=usuario_cliente
+    )
+    login = client.post(
+        "/api/v1/usuarios/auth/login",
+        json={
+            "correo_usuario": usuario_cliente["correo_usuario"],
+            "contrasena_usuario": usuario_cliente["contrasena_usuario"]
+        }
+    )
+    nuevo_admin = {
+        **datos_usuario(),
+        "correo_usuario": "nuevo-admin@test.com",
+        "rol": "ADMINISTRADOR"
+    }
+
+    sin_sesion = client.post(
+        "/api/v1/usuarios/",
+        json=nuevo_admin
+    )
+    como_cliente = client.post(
+        "/api/v1/usuarios/",
+        json=nuevo_admin,
+        headers={
+            "Authorization": f"Bearer {login.json()['access_token']}"
+        }
+    )
+    como_admin = client.post(
+        "/api/v1/usuarios/",
+        json=nuevo_admin,
+        headers=admin_headers(client)
+    )
+
+    assert registro.status_code == 201
+    assert sin_sesion.status_code == 401
+    assert como_cliente.status_code == 403
+    assert como_admin.status_code == 201
+    assert como_admin.json()["rol"].lower() in {"admin", "administrador"}
+
+
 def test_usuario_no_puede_consultar_cuenta_ajena(client):
     usuario = datos_usuario()
     client.post("/api/v1/usuarios/auth/registro", json=usuario)

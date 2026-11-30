@@ -201,6 +201,46 @@ def test_buscar_empresa_inexistente(client):
     assert respuesta.status_code == 404
 
 
+def test_empresa_sube_logo_y_lo_muestra_publicamente(
+    client,
+    db,
+    monkeypatch,
+    tmp_path
+):
+    from app.routes import empresa_routes
+
+    datos_empresa = preparar_datos_empresa(client, db, rol="Empresa")
+    db.add(Empresa(**datos_empresa))
+    db.commit()
+    _, headers_empresa = crear_usuario_empresa_test(
+        db,
+        "laura.qa@test.com"
+    )
+    monkeypatch.setattr(empresa_routes, "UPLOAD_DIR", tmp_path)
+
+    subida = client.post(
+        "/api/v1/empresas/mi-logo",
+        headers=headers_empresa,
+        files={
+            "imagen": (
+                "logo.png",
+                b"\x89PNG\r\n\x1a\ncontenido",
+                "image/png"
+            )
+        }
+    )
+
+    assert subida.status_code == 200
+    assert subida.json()["logo_url"] == (
+        "/api/v1/empresas/900123456/logo"
+    )
+
+    imagen = client.get(subida.json()["logo_url"])
+    assert imagen.status_code == 200
+    assert imagen.headers["content-type"] == "image/png"
+    assert imagen.content.startswith(b"\x89PNG\r\n\x1a\n")
+
+
 # CP-EMP-05: Registrar empresa con NIT duplicado
 def test_registrar_empresa_nit_duplicado(client, db):
     empresa = preparar_datos_empresa(client, db)

@@ -292,3 +292,31 @@ def test_admin_supervisa_y_filtra_eventos_de_portafolio(client, db):
         headers=headers
     )
     assert eliminada.status_code == 204
+
+
+def test_admin_lista_empresas_sin_filtrar_estado_o_aprobacion(client, db):
+    id_empresa = preparar_empresa_para_etapa3(client, db)
+    empresa = db.query(Empresa).filter(
+        Empresa.id_empresa == id_empresa
+    ).first()
+    empresa.estado = "SUSPENDIDA"
+    empresa.aprobada = False
+    db.commit()
+    headers = admin_headers(client)
+
+    no_autorizado = client.get("/api/v1/admin/empresas")
+    assert no_autorizado.status_code == 401
+
+    respuesta = client.get(
+        "/api/v1/admin/empresas",
+        headers=headers
+    )
+    assert respuesta.status_code == 200
+    assert len(respuesta.json()) == 1
+    assert respuesta.json()[0]["id_empresa"] == id_empresa
+    assert respuesta.json()[0]["estado"] == "SUSPENDIDA"
+    assert respuesta.json()[0]["aprobada"] is False
+
+    directorio_publico = client.get("/api/v1/empresas/")
+    assert directorio_publico.status_code == 200
+    assert directorio_publico.json() == []

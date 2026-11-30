@@ -1,9 +1,10 @@
 
 from tests.test_empresas import preparar_datos_empresa
-from tests.conftest import admin_headers
+from tests.conftest import admin_headers, crear_usuario_empresa_test
 
 from app.models.categoria import Categoria
 from app.models.empresa import Empresa
+from app.models.servicio import Servicio
 
 
 def preparar_datos_evento(client, db, rol="Cliente"):
@@ -187,3 +188,60 @@ def test_empresa_solo_gestiona_sus_eventos(client, db):
         headers=headers
     )
     assert eliminado.status_code == 204
+
+
+def test_evento_publicado_muestra_solo_servicios_asociados(client, db):
+    evento = preparar_datos_evento(client, db)
+    db.add(Servicio(
+        id_servicio=1,
+        nombre_servicio="Decoración",
+        descripcion_servicio="Decoración para eventos",
+        precio_referencia=150000,
+        id_empresa=evento["id_empresa"]
+    ))
+    db.commit()
+    evento["id_servicios"] = [1]
+
+    creado = client.post(
+        "/api/v1/eventos/",
+        json=evento,
+        headers=admin_headers(client)
+    )
+    assert creado.status_code == 201
+
+    publicados = client.get("/api/v1/eventos/")
+    assert publicados.status_code == 200
+    assert publicados.json()[0]["servicios"][0]["nombre_servicio"] == "Decoración"
+
+
+def test_evento_rechaza_servicios_de_otra_empresa(client, db):
+    evento = preparar_datos_evento(client, db)
+    id_empresa_usuario, _headers = crear_usuario_empresa_test(
+        db,
+        "otra-empresa-eventos@test.com"
+    )
+    db.add(Empresa(
+        id_empresa="900999999",
+        nombre_empresa="Otra empresa",
+        id_ciudad=1,
+        id_usuario=id_empresa_usuario
+    ))
+    db.commit()
+    db.add(Servicio(
+        id_servicio=1,
+        nombre_servicio="Decoración ajena",
+        descripcion_servicio="Servicio de otra empresa",
+        precio_referencia=150000,
+        id_empresa="900999999"
+    ))
+    db.commit()
+    evento["id_servicios"] = [1]
+
+    respuesta = client.post(
+        "/api/v1/eventos/",
+        json=evento,
+        headers=admin_headers(client)
+    )
+
+    assert respuesta.status_code == 400
+    assert "misma empresa" in respuesta.json()["detail"]

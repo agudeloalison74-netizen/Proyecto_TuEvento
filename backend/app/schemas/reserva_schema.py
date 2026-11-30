@@ -15,6 +15,10 @@ class ReservaBase(BaseModel):
     cantidad_personas: int | None = Field(default=None, ge=1)
     mensaje: str | None = None
 
+
+class ReservaCreate(ReservaBase):
+    estado: Literal["PENDIENTE"] = "PENDIENTE"
+
     @field_validator("fecha_hora")
     @classmethod
     def fecha_hora_futura(cls, value: datetime) -> datetime:
@@ -22,10 +26,6 @@ class ReservaBase(BaseModel):
         if value <= ahora:
             raise ValueError("La fecha y hora del evento deben ser futuras.")
         return value
-
-
-class ReservaCreate(ReservaBase):
-    estado: Literal["PENDIENTE"] = "PENDIENTE"
 
 
 class ReservaEstadoUpdate(BaseModel):

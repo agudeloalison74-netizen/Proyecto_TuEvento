@@ -40,6 +40,7 @@ class EmpresaUpdate(BaseModel):
 class EmpresaResponse(EmpresaBase):
     estado: str = "ACTIVA"
     aprobada: bool = True
+    logo_url: str | None = None
 
     model_config = ConfigDict(
         from_attributes=True

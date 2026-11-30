@@ -1,9 +1,19 @@
-from fastapi import APIRouter, Depends, HTTPException
+import logging
+import uuid
+from pathlib import Path
+
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi import status
+from fastapi.responses import FileResponse
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.config.database import get_db
-from app.utils.security import get_admin_user, get_current_user
+from app.utils.security import (
+    get_admin_user,
+    get_current_user,
+    get_empresa_user
+)
 from app.models.ciudad import Ciudad
 from app.models.empresa import Empresa
 from app.models.evento import Evento
@@ -33,6 +43,21 @@ router = APIRouter(
     prefix="/empresas",
     tags=["Empresas"]
 )
+
+logger = logging.getLogger(__name__)
+UPLOAD_DIR = Path(__file__).resolve().parents[2] / "uploads" / "logos"
+MAX_LOGO_SIZE = 5 * 1024 * 1024
+LOGO_TYPES = {
+    ".jpg": ("image/jpeg", lambda data: data.startswith(b"\xff\xd8\xff")),
+    ".jpeg": ("image/jpeg", lambda data: data.startswith(b"\xff\xd8\xff")),
+    ".png": ("image/png", lambda data: data.startswith(b"\x89PNG\r\n\x1a\n")),
+    ".webp": (
+        "image/webp",
+        lambda data: (
+            len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP"
+        )
+    )
+}
 
 
 @router.get(
@@ -79,6 +104,124 @@ def listar_empresas(
         .offset(offset)
         .limit(limit)
         .all()
+    )
+
+
+@router.post(
+    "/mi-logo",
+    response_model=EmpresaResponse
+)
+async def subir_logo_empresa(
+    imagen: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    usuario_actual: dict = Depends(get_empresa_user)
+):
+    try:
+        id_usuario = int(usuario_actual["sub"])
+    except (KeyError, TypeError, ValueError) as error:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="La sesión no identifica una cuenta válida."
+        ) from error
+
+    empresa = db.query(Empresa).filter(
+        Empresa.id_usuario == id_usuario
+    ).first()
+    if not empresa:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No hay una empresa asociada a esta cuenta."
+        )
+
+    extension = Path(imagen.filename or "").suffix.lower()
+    tipo_imagen = LOGO_TYPES.get(extension)
+    if not tipo_imagen:
+        raise HTTPException(
+            status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+            detail="Solo se permiten logos JPG, PNG o WEBP."
+        )
+    if imagen.content_type and imagen.content_type != tipo_imagen[0]:
+        raise HTTPException(
+            status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+            detail="El formato declarado no coincide con la imagen."
+        )
+
+    contenido = await imagen.read(MAX_LOGO_SIZE + 1)
+    if len(contenido) > MAX_LOGO_SIZE:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail="El logo no puede superar los 5 MB."
+        )
+    if not tipo_imagen[1](contenido):
+        raise HTTPException(
+            status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+            detail="El archivo no contiene una imagen válida del formato indicado."
+        )
+
+    UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+    nombre_archivo = f"{uuid.uuid4().hex}{extension}"
+    ruta_archivo = UPLOAD_DIR / nombre_archivo
+    with ruta_archivo.open("xb") as archivo:
+        archivo.write(contenido)
+
+    logo_anterior = empresa.logo_filename
+    empresa.logo_filename = nombre_archivo
+    try:
+        db.commit()
+        db.refresh(empresa)
+    except SQLAlchemyError as error:
+        db.rollback()
+        ruta_archivo.unlink(missing_ok=True)
+        logger.exception("No se pudo guardar el logo empresarial")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="No se pudo guardar el logo."
+        ) from error
+
+    if logo_anterior:
+        ruta_anterior = UPLOAD_DIR / logo_anterior
+        if ruta_anterior.parent == UPLOAD_DIR:
+            ruta_anterior.unlink(missing_ok=True)
+
+    return empresa
+
+
+@router.get(
+    "/{id_empresa}/logo",
+    response_class=FileResponse
+)
+def obtener_logo_empresa(
+    id_empresa: str,
+    db: Session = Depends(get_db)
+):
+    empresa = db.query(Empresa).filter(
+        Empresa.id_empresa == id_empresa
+    ).first()
+    if not empresa or not empresa.logo_filename:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="La empresa no tiene un logo publicado."
+        )
+
+    nombre_archivo = Path(empresa.logo_filename)
+    tipo_imagen = LOGO_TYPES.get(nombre_archivo.suffix.lower())
+    if nombre_archivo.name != empresa.logo_filename or not tipo_imagen:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="El logo empresarial no está disponible."
+        )
+
+    ruta_archivo = UPLOAD_DIR / nombre_archivo.name
+    if not ruta_archivo.is_file():
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="El archivo del logo empresarial no está disponible."
+        )
+
+    return FileResponse(
+        ruta_archivo,
+        media_type=tipo_imagen[0],
+        content_disposition_type="inline"
     )
 
 

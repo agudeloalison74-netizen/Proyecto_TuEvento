@@ -8,7 +8,11 @@ from app.models.reserva import Reserva
 from app.models.servicio import Servicio
 from app.models.disponibilidad import Disponibilidad
 from app.models.notificacion import Notificacion
-from tests.conftest import TestingSessionLocal, crear_usuario_empresa_test
+from tests.conftest import (
+    TestingSessionLocal,
+    admin_headers,
+    crear_usuario_empresa_test
+)
 
 
 def crear_usuario_y_headers(client, correo, rol):
@@ -91,6 +95,213 @@ def crear_reserva(db, id_usuario, id_servicio=1, estado="PENDIENTE", fecha=None)
     db.commit()
     db.refresh(reserva)
     return reserva
+
+
+def test_admin_lista_reservas_pasadas_y_nuevas_reservas_siguen_validandose(
+    client,
+    db
+):
+    id_cliente, headers_cliente = crear_usuario_y_headers(
+        client,
+        "cliente-reserva-historica@test.com",
+        "cliente"
+    )
+    id_empresa_usuario, _headers_empresa = crear_usuario_y_headers(
+        client,
+        "empresa-reserva-historica@test.com",
+        "empresa"
+    )
+    crear_empresa_con_servicio(db, id_empresa_usuario)
+    fecha_pasada = datetime.now() - timedelta(days=1)
+    crear_reserva(db, id_cliente, fecha=fecha_pasada)
+
+    reservas = client.get(
+        "/api/v1/reservas/",
+        headers=admin_headers(client)
+    )
+    assert reservas.status_code == 200
+    assert len(reservas.json()) == 1
+    assert reservas.json()[0]["id_reserva"]
+
+    solicitud_pasada = client.post(
+        "/api/v1/reservas/",
+        headers=headers_cliente,
+        json={
+            "id_usuario": id_cliente,
+            "id_servicio": 1,
+            "fecha_hora": fecha_pasada.isoformat(),
+            "estado": "PENDIENTE",
+            "precio_total": "250000",
+            "tipo_evento": "Cumpleaños"
+        }
+    )
+    assert solicitud_pasada.status_code == 422
+
+
+def test_calendario_oculta_solo_servicios_con_reservas_activas(client, db):
+    id_cliente, headers_cliente = crear_usuario_y_headers(
+        client,
+        "cliente-calendario@test.com",
+        "cliente"
+    )
+    id_empresa_usuario, _headers_empresa = crear_usuario_y_headers(
+        client,
+        "empresa-calendario@test.com",
+        "empresa"
+    )
+    crear_empresa_con_servicio(db, id_empresa_usuario)
+    db.add(Servicio(
+        id_servicio=2,
+        nombre_servicio="Catering",
+        descripcion_servicio="Comida para eventos",
+        precio_referencia=Decimal("100000"),
+        id_empresa="900123456"
+    ))
+    db.commit()
+    fecha = datetime.now() + timedelta(days=10)
+    crear_reserva(
+        db,
+        id_cliente,
+        id_servicio=1,
+        estado="PENDIENTE",
+        fecha=fecha
+    )
+
+    fechas = client.get(
+        "/api/v1/reservas/fechas-ocupadas",
+        params=[("id_servicio", 1), ("id_servicio", 2)]
+    )
+    assert fechas.status_code == 200
+    assert fechas.json() == [
+        {"id_servicio": 1, "fecha": fecha.date().isoformat()}
+    ]
+
+    servicio_ocupado = client.post(
+        "/api/v1/reservas/",
+        headers=headers_cliente,
+        json={
+            "id_usuario": id_cliente,
+            "id_servicio": 1,
+            "fecha_hora": fecha.isoformat(),
+            "estado": "PENDIENTE",
+            "precio_total": "250000"
+        }
+    )
+    assert servicio_ocupado.status_code == 409
+
+    otro_servicio = client.post(
+        "/api/v1/reservas/",
+        headers=headers_cliente,
+        json={
+            "id_usuario": id_cliente,
+            "id_servicio": 2,
+            "fecha_hora": fecha.isoformat(),
+            "estado": "PENDIENTE",
+            "precio_total": "100000"
+        }
+    )
+    assert otro_servicio.status_code == 201
+
+
+def test_fechas_ocupadas_incluyen_aceptadas_y_excluyen_rechazadas(client, db):
+    id_cliente, _headers_cliente = crear_usuario_y_headers(
+        client,
+        "cliente-estados-calendario@test.com",
+        "cliente"
+    )
+    id_empresa_usuario, _headers_empresa = crear_usuario_y_headers(
+        client,
+        "empresa-estados-calendario@test.com",
+        "empresa"
+    )
+    crear_empresa_con_servicio(db, id_empresa_usuario)
+    db.add(Servicio(
+        id_servicio=2,
+        nombre_servicio="Catering",
+        descripcion_servicio="Comida para eventos",
+        precio_referencia=Decimal("100000"),
+        id_empresa="900123456"
+    ))
+    db.commit()
+    fecha_pendiente = datetime.now() + timedelta(days=15)
+    fecha_aceptada = datetime.now() + timedelta(days=16)
+    crear_reserva(
+        db,
+        id_cliente,
+        id_servicio=1,
+        estado="PENDIENTE",
+        fecha=fecha_pendiente
+    )
+    crear_reserva(
+        db,
+        id_cliente,
+        id_servicio=2,
+        estado="ACEPTADA",
+        fecha=fecha_aceptada
+    )
+
+    fechas = client.get(
+        "/api/v1/reservas/fechas-ocupadas",
+        params=[("id_servicio", 1), ("id_servicio", 2)]
+    )
+    assert fechas.status_code == 200
+    assert len(fechas.json()) == 2
+    assert {item["fecha"] for item in fechas.json()} == {
+        fecha_pendiente.date().isoformat(),
+        fecha_aceptada.date().isoformat()
+    }
+
+    db.query(Reserva).filter(
+        Reserva.id_servicio == 1
+    ).one().estado = "RECHAZADA"
+    db.commit()
+    fechas_actualizadas = client.get(
+        "/api/v1/reservas/fechas-ocupadas",
+        params=[("id_servicio", 1), ("id_servicio", 2)]
+    )
+    assert fechas_actualizadas.status_code == 200
+    assert fechas_actualizadas.json() == [
+        {"id_servicio": 2, "fecha": fecha_aceptada.date().isoformat()}
+    ]
+
+
+def test_reservas_de_evento_no_se_bloquean_entre_si(client, db):
+    id_cliente, headers_cliente = crear_usuario_y_headers(
+        client,
+        "cliente-paquete-calendario@test.com",
+        "cliente"
+    )
+    id_empresa_usuario, _headers_empresa = crear_usuario_y_headers(
+        client,
+        "empresa-paquete-calendario@test.com",
+        "empresa"
+    )
+    crear_empresa_con_servicio(db, id_empresa_usuario)
+    db.add(Servicio(
+        id_servicio=2,
+        nombre_servicio="Catering",
+        descripcion_servicio="Comida para eventos",
+        precio_referencia=Decimal("100000"),
+        id_empresa="900123456"
+    ))
+    db.commit()
+    fecha = datetime.now() + timedelta(days=12)
+
+    respuesta = client.post(
+        "/api/v1/reservas/evento",
+        headers=headers_cliente,
+        json={
+            "id_usuario": id_cliente,
+            "id_servicios": [1, 2],
+            "fecha_hora": fecha.isoformat(),
+            "tipo_evento": "Matrimonio",
+            "cantidad_personas": 40
+        }
+    )
+
+    assert respuesta.status_code == 201
+    assert len(respuesta.json()) == 2
+    assert {item["id_servicio"] for item in respuesta.json()} == {1, 2}
 
 
 def test_cliente_y_empresa_consultan_y_responden_solicitudes(client, db):
@@ -221,7 +432,7 @@ def test_empresa_finaliza_solicitud_y_genera_notificacion(client, db):
     )
 
 
-def test_servicio_agotado_impide_reserva_sin_bloquear_reuso(client, db):
+def test_reservas_bloquean_solo_la_fecha_del_servicio(client, db):
     id_cliente, headers_cliente = crear_usuario_y_headers(
         client,
         "cliente-disponibilidad@test.com",
@@ -265,7 +476,7 @@ def test_servicio_agotado_impide_reserva_sin_bloquear_reuso(client, db):
         headers=headers_cliente,
         json=payload
     )
-    assert segunda.status_code == 201
+    assert segunda.status_code == 409
 
     disponibilidad = db.query(Disponibilidad).filter(
         Disponibilidad.id_servicio == 1
@@ -273,13 +484,16 @@ def test_servicio_agotado_impide_reserva_sin_bloquear_reuso(client, db):
     disponibilidad.estado = "Agotado"
     db.commit()
 
-    bloqueada = client.post(
+    otra_fecha = datetime.now() + timedelta(days=8)
+    reserva_otra_fecha = client.post(
         "/api/v1/reservas/",
         headers=headers_cliente,
-        json=payload
+        json={
+            **payload,
+            "fecha_hora": otra_fecha.isoformat()
+        }
     )
-    assert bloqueada.status_code == 400
-    assert "no está disponible" in bloqueada.json()["detail"]
+    assert reserva_otra_fecha.status_code == 201
 
 
 def test_crear_evento_con_varias_reservas_es_atomico(client, db):
@@ -336,12 +550,14 @@ def test_crear_evento_con_varias_reservas_es_atomico(client, db):
     assert len(creada.json()) == 2
     assert {item["id_servicio"] for item in creada.json()} == {1, 2}
 
-    db.add(Disponibilidad(
-        fecha_hora=datetime.now() + timedelta(days=10),
-        estado="Agotado",
-        id_servicio=2
-    ))
-    db.commit()
+    fecha_bloqueada = datetime.now() + timedelta(days=14)
+    crear_reserva(
+        db,
+        id_cliente,
+        id_servicio=2,
+        estado="PENDIENTE",
+        fecha=fecha_bloqueada
+    )
 
     reservas_antes = db.query(Reserva).count()
     rechazada = client.post(
@@ -349,12 +565,10 @@ def test_crear_evento_con_varias_reservas_es_atomico(client, db):
         headers=headers_cliente,
         json={
             **payload,
-            "fecha_hora": (
-                datetime.now() + timedelta(days=14)
-            ).isoformat()
+            "fecha_hora": fecha_bloqueada.isoformat()
         }
     )
-    assert rechazada.status_code == 400
+    assert rechazada.status_code == 409
     assert db.query(Reserva).count() == reservas_antes
 
 
