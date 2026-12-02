@@ -1,4 +1,5 @@
 import logging
+import os
 import re
 import uuid
 from pathlib import Path
@@ -11,7 +12,7 @@ from fastapi import (
     HTTPException,
     UploadFile
 )
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
@@ -22,6 +23,13 @@ from app.models.empresa import Empresa
 from app.models.evento import Evento
 from app.models.muestra import Muestra
 from app.models.servicio import Servicio
+from app.utils.object_storage import (
+    StorageError,
+    delete_object,
+    download_object,
+    storage_configured,
+    upload_object,
+)
 
 from app.controllers.muestra_controller import (
     obtener_muestras,
@@ -249,11 +257,29 @@ async def registrar_muestra_con_imagen(
             )
         )
 
-    UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
     nombre_archivo = f"{uuid.uuid4().hex}{extension}"
     ruta_archivo = UPLOAD_DIR / nombre_archivo
-    with ruta_archivo.open("xb") as archivo:
-        archivo.write(contenido)
+    usa_storage = storage_configured()
+    if usa_storage:
+        try:
+            upload_object(
+                f"muestras/{nombre_archivo}", contenido, tipo_imagen[0]
+            )
+        except StorageError as error:
+            logger.exception("No se pudo subir la muestra a Supabase Storage")
+            raise HTTPException(
+                status_code=502,
+                detail="No se pudo guardar la fotografía."
+            ) from error
+    elif os.getenv("VERCEL"):
+        raise HTTPException(
+            status_code=503,
+            detail="El almacenamiento persistente no está configurado."
+        )
+    else:
+        UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+        with ruta_archivo.open("xb") as archivo:
+            archivo.write(contenido)
 
     nueva_muestra = Muestra(
         descripcion_muestra=descripcion_muestra.strip() or None,
@@ -268,7 +294,13 @@ async def registrar_muestra_con_imagen(
         db.refresh(nueva_muestra)
     except SQLAlchemyError as error:
         db.rollback()
-        ruta_archivo.unlink(missing_ok=True)
+        if usa_storage:
+            try:
+                delete_object(f"muestras/{nombre_archivo}")
+            except StorageError:
+                logger.exception("No se pudo limpiar la muestra temporal")
+        else:
+            ruta_archivo.unlink(missing_ok=True)
         logger.exception("No se pudo guardar la muestra con imagen")
         raise HTTPException(
             status_code=500,
@@ -278,7 +310,7 @@ async def registrar_muestra_con_imagen(
     return nueva_muestra
 
 
-@router.get("/media/{filename}")
+@router.get("/media/{filename}", response_class=Response)
 def servir_imagen_muestra(
     filename: str,
     db: Session = Depends(get_db),
@@ -325,6 +357,26 @@ def servir_imagen_muestra(
                     detail="Acceso denegado"
                 )
 
+    if storage_configured():
+        try:
+            contenido = download_object(f"muestras/{filename}")
+        except StorageError as error:
+            logger.exception("No se pudo obtener la muestra de Supabase Storage")
+            raise HTTPException(
+                status_code=502,
+                detail="Imagen no disponible"
+            ) from error
+        return Response(
+            content=contenido,
+            media_type=IMAGE_TYPES[Path(filename).suffix.lower()][0]
+        )
+
+    if os.getenv("VERCEL"):
+        raise HTTPException(
+            status_code=503,
+            detail="El almacenamiento persistente no está configurado."
+        )
+
     ruta_archivo = UPLOAD_DIR / filename
     if not ruta_archivo.is_file():
         raise HTTPException(status_code=404, detail="Imagen no encontrada")
@@ -362,3 +414,15 @@ def eliminar_muestra_route(
             status_code=404,
             detail="Muestra no encontrada"
         )
+
+    nombre_archivo = Path(muestra.url or "").name
+    if re.fullmatch(r"[a-f0-9]{32}\.(jpg|jpeg|png|webp)", nombre_archivo):
+        if storage_configured():
+            try:
+                delete_object(f"muestras/{nombre_archivo}")
+            except StorageError:
+                logger.exception(
+                    "No se pudo borrar la muestra de Supabase Storage"
+                )
+        elif not os.getenv("VERCEL"):
+            (UPLOAD_DIR / nombre_archivo).unlink(missing_ok=True)

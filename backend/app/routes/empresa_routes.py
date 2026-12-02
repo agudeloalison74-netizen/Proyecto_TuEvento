@@ -1,10 +1,11 @@
 import logging
+import os
 import uuid
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi import status
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -19,6 +20,13 @@ from app.models.empresa import Empresa
 from app.models.evento import Evento
 from app.models.suscripcion import Suscripcion
 from app.utils.auditoria import registrar_auditoria
+from app.utils.object_storage import (
+    StorageError,
+    delete_object,
+    download_object,
+    storage_configured,
+    upload_object,
+)
 
 from app.controllers.empresa_controller import (
     obtener_empresa,
@@ -158,11 +166,29 @@ async def subir_logo_empresa(
             detail="El archivo no contiene una imagen válida del formato indicado."
         )
 
-    UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
     nombre_archivo = f"{uuid.uuid4().hex}{extension}"
     ruta_archivo = UPLOAD_DIR / nombre_archivo
-    with ruta_archivo.open("xb") as archivo:
-        archivo.write(contenido)
+    usa_storage = storage_configured()
+    if usa_storage:
+        try:
+            upload_object(
+                f"logos/{nombre_archivo}", contenido, tipo_imagen[0]
+            )
+        except StorageError as error:
+            logger.exception("No se pudo subir el logo a Supabase Storage")
+            raise HTTPException(
+                status_code=502,
+                detail="No se pudo guardar el logo en el almacenamiento."
+            ) from error
+    elif os.getenv("VERCEL"):
+        raise HTTPException(
+            status_code=503,
+            detail="El almacenamiento persistente no está configurado."
+        )
+    else:
+        UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+        with ruta_archivo.open("xb") as archivo:
+            archivo.write(contenido)
 
     logo_anterior = empresa.logo_filename
     empresa.logo_filename = nombre_archivo
@@ -171,7 +197,13 @@ async def subir_logo_empresa(
         db.refresh(empresa)
     except SQLAlchemyError as error:
         db.rollback()
-        ruta_archivo.unlink(missing_ok=True)
+        if usa_storage:
+            try:
+                delete_object(f"logos/{nombre_archivo}")
+            except StorageError:
+                logger.exception("No se pudo limpiar el logo temporal")
+        else:
+            ruta_archivo.unlink(missing_ok=True)
         logger.exception("No se pudo guardar el logo empresarial")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -179,16 +211,22 @@ async def subir_logo_empresa(
         ) from error
 
     if logo_anterior:
-        ruta_anterior = UPLOAD_DIR / logo_anterior
-        if ruta_anterior.parent == UPLOAD_DIR:
-            ruta_anterior.unlink(missing_ok=True)
+        if usa_storage:
+            try:
+                delete_object(f"logos/{logo_anterior}")
+            except StorageError:
+                logger.exception("No se pudo borrar el logo anterior")
+        else:
+            ruta_anterior = UPLOAD_DIR / logo_anterior
+            if ruta_anterior.parent == UPLOAD_DIR:
+                ruta_anterior.unlink(missing_ok=True)
 
     return empresa
 
 
 @router.get(
     "/{id_empresa}/logo",
-    response_class=FileResponse
+    response_class=Response
 )
 def obtener_logo_empresa(
     id_empresa: str,
@@ -209,6 +247,27 @@ def obtener_logo_empresa(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="El logo empresarial no está disponible."
+        )
+
+    if storage_configured():
+        try:
+            contenido = download_object(f"logos/{nombre_archivo.name}")
+        except StorageError as error:
+            logger.exception("No se pudo obtener el logo de Supabase Storage")
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail="El archivo del logo empresarial no está disponible."
+            ) from error
+        return Response(
+            content=contenido,
+            media_type=tipo_imagen[0],
+            headers={"Content-Disposition": "inline"}
+        )
+
+    if os.getenv("VERCEL"):
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="El almacenamiento persistente no está configurado."
         )
 
     ruta_archivo = UPLOAD_DIR / nombre_archivo.name

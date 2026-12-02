@@ -3,6 +3,9 @@
 *.env
 **/.env
 **/*.env
+tokens
+tokens.txt
+tokens.md
 
 # Local Python and JavaScript environments.
 .venv/
