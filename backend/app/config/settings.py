@@ -46,3 +46,16 @@ SMTP_USE_TLS = os.getenv(
 SMTP_USE_SSL = os.getenv(
     "SMTP_USE_SSL", "false"
 ).lower() == "true"
+
+
+# =========================================================
+# SUPABASE STORAGE (archivos persistentes en despliegues serverless)
+# =========================================================
+
+SUPABASE_URL = os.getenv("SUPABASE_URL", "").rstrip("/")
+if SUPABASE_URL.endswith("/rest/v1"):
+    SUPABASE_URL = SUPABASE_URL[:-len("/rest/v1")]
+SUPABASE_SECRET_KEY = os.getenv("SUPABASE_SECRET_KEY", "")
+SUPABASE_STORAGE_BUCKET = os.getenv(
+    "SUPABASE_STORAGE_BUCKET", "tuevento-assets"
+)
