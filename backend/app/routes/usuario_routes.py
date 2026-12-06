@@ -40,6 +40,7 @@ from app.schemas.auth_schema import (
 from app.utils.security import get_admin_user, get_current_user
 from app.models.usuario import Usuario
 from app.utils.auditoria import registrar_auditoria
+from app.utils.rate_limit import limitar
 
 
 # =========================================================
@@ -57,7 +58,10 @@ class VerificarCodigoRequest(BaseModel):
     codigo: str
 
 
-@router.post("/auth/verificar-codigo")
+@router.post(
+    "/auth/verificar-codigo",
+    dependencies=[Depends(limitar("verificar_codigo", 10, 600))]
+)
 def verificar_codigo_route(
     datos: VerificarCodigoRequest,
     db: Session = Depends(get_db)
@@ -172,7 +176,10 @@ def actualizar_estado_usuario_route(
     return usuario
 
 
-@router.post("/auth/restablecer-contrasena")
+@router.post(
+    "/auth/restablecer-contrasena",
+    dependencies=[Depends(limitar("restablecer", 10, 600))]
+)
 def restablecer_contrasena_route(
     datos: RestablecerContrasenaRequest,
     db: Session = Depends(get_db)
@@ -274,7 +281,8 @@ def crear_usuario_endpoint(
 @router.post(
     "/auth/registro",
     response_model=UsuarioResponse,
-    status_code=201
+    status_code=201,
+    dependencies=[Depends(limitar("registro", 10, 600))]
 )
 def registro(
 
@@ -296,7 +304,8 @@ def registro(
 
 @router.post(
     "/auth/login",
-    response_model=TokenResponse
+    response_model=TokenResponse,
+    dependencies=[Depends(limitar("login", 10, 60))]
 )
 def login(
 
@@ -312,7 +321,10 @@ def login(
     )
 
 
-@router.post("/auth/recuperar-contrasena")
+@router.post(
+    "/auth/recuperar-contrasena",
+    dependencies=[Depends(limitar("recuperar", 5, 600))]
+)
 def recuperar_contrasena(
     datos: RecuperarContrasenaRequest,
     db: Session = Depends(get_db)

@@ -10,6 +10,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.config.database import get_db
+from app.utils.rate_limit import limitar
 from app.utils.security import (
     get_admin_user,
     get_current_user,
@@ -54,7 +55,7 @@ router = APIRouter(
 
 logger = logging.getLogger(__name__)
 UPLOAD_DIR = Path(__file__).resolve().parents[2] / "uploads" / "logos"
-MAX_LOGO_SIZE = 5 * 1024 * 1024
+MAX_LOGO_SIZE = 4 * 1024 * 1024
 LOGO_TYPES = {
     ".jpg": ("image/jpeg", lambda data: data.startswith(b"\xff\xd8\xff")),
     ".jpeg": ("image/jpeg", lambda data: data.startswith(b"\xff\xd8\xff")),
@@ -158,7 +159,7 @@ async def subir_logo_empresa(
     if len(contenido) > MAX_LOGO_SIZE:
         raise HTTPException(
             status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-            detail="El logo no puede superar los 5 MB."
+            detail="El logo no puede superar los 4 MB."
         )
     if not tipo_imagen[1](contenido):
         raise HTTPException(
@@ -319,7 +320,8 @@ def listar_mis_servicios(
 @router.post(
     "/registro",
     response_model=EmpresaResponse,
-    status_code=status.HTTP_201_CREATED
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(limitar("registro_empresa", 10, 600))]
 )
 def registrar_empresa_publica_route(
     datos: RegistroEmpresaRequest,

@@ -38,3 +38,25 @@ backups/
 *.zip
 database-backup-*/
 respaldos/
+
+# Herramientas locales de IA / editores (no son parte de la aplicación).
+.opencode/
+opencode.json
+
+# Entornos y secretos: NUNCA versionar.
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+
+# Entornos virtuales y caches.
+.venv/
+**/.venv/
+node_modules/
+**/node_modules/
+__pycache__/
+**/__pycache__/
+.pytest_cache/
+package-lock.json.bak

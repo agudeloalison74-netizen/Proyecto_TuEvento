@@ -286,8 +286,8 @@ function EmpresaHome() {
             setLogoFile(null);
             return;
         }
-        if (archivo.size > 5 * 1024 * 1024) {
-            setError("El logo no puede superar los 5 MB.");
+        if (archivo.size > 4 * 1024 * 1024) {
+            setError("El logo no puede superar los 4 MB.");
             evento.target.value = "";
             setLogoFile(null);
             return;
@@ -414,8 +414,8 @@ function EmpresaHome() {
             setImagenMuestra(null);
             return;
         }
-        if (archivo.size > 5 * 1024 * 1024) {
-            setError("La imagen no puede superar los 5 MB.");
+        if (archivo.size > 4 * 1024 * 1024) {
+            setError("La imagen no puede superar los 4 MB.");
             evento.target.value = "";
             setImagenMuestra(null);
             return;
@@ -567,7 +567,7 @@ function EmpresaHome() {
                             Este logo se mostrará en las tarjetas públicas y en tu perfil.
                         </p>
                         <label className="empresa-file-label">
-                            Selecciona un logo JPG, PNG o WEBP (máximo 5 MB)
+                            Selecciona un logo JPG, PNG o WEBP (máximo 4 MB)
                             <input
                                 ref={logoInputRef}
                                 type="file"
@@ -939,7 +939,7 @@ function EmpresaHome() {
                                         </select>
                                     )}
                                     <label className="empresa-file-label">
-                                        Fotografía (JPG, PNG o WEBP; máximo 5 MB)
+                                        Fotografía (JPG, PNG o WEBP; máximo 4 MB)
                                         <input
                                             ref={imagenMuestraRef}
                                             aria-label="Fotografía del trabajo"

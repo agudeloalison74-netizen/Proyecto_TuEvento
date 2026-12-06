@@ -1,5 +1,7 @@
-from sqlalchemy import text
 import logging
+import os
+
+from sqlalchemy import text
 
 from fastapi import FastAPI, Request, HTTPException
 from fastapi.exceptions import RequestValidationError
@@ -50,42 +52,28 @@ from app.config.database import engine
 
 
 # =========================================================
-# PRUEBA DE CONEXIÓN A BASE DE DATOS
-# =========================================================
-
-try:
-
-    with engine.connect() as connection:
-
-        connection.execute(
-            text("SELECT 1")
-        )
-
-    print("Conexion exitosa a PostgreSQL")
-
-except Exception as error:
-
-    print(
-        f"Error de conexion: {error}"
-    )
-
-
-# =========================================================
 # FASTAPI
 # =========================================================
+
+# En Vercel se oculta la documentación interactiva (/docs, /redoc).
+en_vercel = bool(os.getenv("VERCEL"))
 
 app = FastAPI(
     title="TuEvento API",
     description="API para gestión de eventos",
-    version="1.0.0"
+    version="1.0.0",
+    docs_url=None if en_vercel else "/docs",
+    redoc_url=None,
+    openapi_url=None if en_vercel else "/openapi.json"
 )
 
 logger = logging.getLogger(__name__)
 
 
-def respuesta_error(code: int, detail: str):
+def respuesta_error(code: int, detail: str, headers: dict | None = None):
     return JSONResponse(
         status_code=code,
+        headers=headers,
         content={
             "detail": detail,
             "error": detail,
@@ -99,7 +87,11 @@ async def manejar_http_exception(
     _request: Request,
     exc: HTTPException
 ):
-    return respuesta_error(exc.status_code, str(exc.detail))
+    return respuesta_error(
+        exc.status_code,
+        str(exc.detail),
+        getattr(exc, "headers", None)
+    )
 
 
 @app.exception_handler(RequestValidationError)
@@ -132,8 +124,6 @@ async def manejar_error_interno(
 # =========================================================
 # CORS
 # =========================================================
-
-import os
 
 origenes_configurados = os.getenv("CORS_ORIGINS")
 

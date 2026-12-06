@@ -52,7 +52,7 @@ router = APIRouter(
 
 logger = logging.getLogger(__name__)
 UPLOAD_DIR = Path(__file__).resolve().parents[2] / "uploads" / "muestras"
-MAX_IMAGE_SIZE = 5 * 1024 * 1024
+MAX_IMAGE_SIZE = 4 * 1024 * 1024
 IMAGE_TYPES = {
     ".jpg": ("image/jpeg", lambda data: data.startswith(b"\xff\xd8\xff")),
     ".jpeg": ("image/jpeg", lambda data: data.startswith(b"\xff\xd8\xff")),
@@ -246,7 +246,7 @@ async def registrar_muestra_con_imagen(
     if len(contenido) > MAX_IMAGE_SIZE:
         raise HTTPException(
             status_code=413,
-            detail="La imagen no puede superar los 5 MB."
+            detail="La imagen no puede superar los 4 MB."
         )
     if not tipo_imagen[1](contenido):
         raise HTTPException(

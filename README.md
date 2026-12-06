@@ -2,7 +2,7 @@
 
 ## Instalación rápida
 
-1. Instalar Python 3.14, Node.js 20+, PostgreSQL 16 y Git.
+1. Instalar Python 3.12 o superior (el despliegue usa 3.12), Node.js 20+, PostgreSQL 16 y Git.
 2. Clonar el repositorio y abrirlo en la raíz.
 3. Windows: ejecutar `.\scripts\setup.ps1`.
 4. Linux/macOS: ejecutar `./scripts/setup.sh`.
@@ -18,6 +18,11 @@
 Credenciales de demostración: `admin.demo@example.com`, `cliente.demo@example.com`
 y `empresa.demo@example.com`. Contraseña común: `DemoTuEvento2026!`. Son
 credenciales públicas exclusivas para demostración.
+
+> ⚠️ **Solo para desarrollo local.** Nunca ejecutes `3_INSERCION DE DATOS.sql` en
+> un servidor público: crearía un administrador con esta contraseña conocida.
+> Para producción usa `database/8_SEED_PRODUCCION.sql` y
+> `backend/scripts/crear_admin.py` (ver [Despliegue](#-despliegue-en-producción)).
 
 TuEvento es una aplicación web para la gestión y reserva de eventos. 
 La plataforma permite conectar a clientes con empresas encargadas de organizar eventos, facilitando la consulta de servicios y la solicitud de reservas.
@@ -324,6 +329,20 @@ Genera un `SECRET_KEY` hexadecimal nuevo para cada instalación con
 de ejemplo antes de iniciar el backend y no publiques el resultado. Si la contraseña
 de PostgreSQL contiene caracteres especiales, codifícala para usarla dentro
 de la URL. No compartas ni publiques el archivo `.env`.
+
+# 🚀 Despliegue en producción
+
+Arquitectura: **Vercel** (frontend + backend FastAPI) y **Supabase** (PostgreSQL + Storage).
+La guía completa, paso a paso, está en [`docs/DESPLIEGUE.md`](./docs/DESPLIEGUE.md). Resumen:
+
+1. Rotar secretos y limpiar el historial: `scripts/limpiar_historial.sh`.
+2. Supabase: ejecutar `1_CREAR_TABLAS.sql`, `2_FUNCIONES_DISPARADORES.sql` y
+   `8_SEED_PRODUCCION.sql` (**no** el 3); crear el bucket privado `tuevento-assets`.
+3. Vercel, proyecto backend: Root Directory `backend`; variables `DATABASE_URL`
+   (pooler, puerto 6543), `SECRET_KEY`, `CORS_ORIGINS`, `SMTP_*`, `SUPABASE_*`.
+4. Vercel, proyecto frontend: Root Directory `Frontend`; variable `VITE_API_URL`.
+5. Crear el administrador: `python backend/scripts/crear_admin.py --correo ... --nombre ... --apellido ...`.
+6. Verificar: `python scripts/verificar_despliegue.py <URL-API> --frontend <URL-FRONT>`.
 
 # 🔑 Variables de entorno
 
